@@ -5,7 +5,7 @@
  * to the first canvas text, and what went over the wire (task 47).
  *
  *   npx tsx scripts/measure-studio-rewrites.ts <label> <samples> [scenarios] [flags] > out.json
- *   STUDIO_MODEL=claude-haiku-5-5 npx tsx scripts/measure-studio-rewrites.ts haiku 2 0,5,9 > haiku.json
+ *   STUDIO_MODEL=anthropic/claude-haiku-5.5 npx tsx scripts/measure-studio-rewrites.ts haiku 2 0,5,9 > haiku.json
  *
  * Flags:
  *   --save-scripts <dir>  write each sample-0 conversation's last script to <dir>/s<n>.md
@@ -17,9 +17,15 @@
  * as UI messages and converted the way the route converts it, JSON round trip
  * included, so a continuation (an answered audio card) is replayed exactly as
  * the app sends it. An in-memory stand-in replaces Supabase, so a run writes
- * no chats or meditations. This calls the real Anthropic API and costs real
- * money: a few cents per turn on Sonnet. Progress goes to stderr, results to
- * stdout.
+ * no chats or meditations.
+ *
+ * Like the route, it goes through AI Gateway, so it needs AI_GATEWAY_API_KEY
+ * or VERCEL_OIDC_TOKEN (.env.example), and costs real money: a few cents per
+ * turn on Sonnet. The wire log records what the Gateway receives, which is
+ * the AI SDK call (prompt, tools, providerOptions), not the Messages API
+ * request the Gateway then sends Anthropic: Anthropic's options appear under
+ * their AI SDK names, and the `anthropic-beta` header and `output_config` are
+ * no longer visible here. Progress goes to stderr, results to stdout.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,12 +33,12 @@ import { config } from "dotenv";
 import {
   convertToModelMessages,
   createIdGenerator,
+  createGateway,
   isStepCount,
   streamText,
   toUIMessageStream,
   type LanguageModelUsage,
 } from "ai";
-import { createAnthropic } from "@ai-sdk/anthropic";
 import { STUDIO_SYSTEM_PROMPT } from "../src/lib/ai/prompts";
 import {
   prepareStudioStep,
@@ -85,27 +91,31 @@ function fakeSupabase() {
   return { from } as unknown as StudioToolContext["supabase"];
 }
 
-/** What one Messages API request carried, without the prompt text. */
+/** What one request to the Gateway carried, without the prompt text. */
 type Wire = {
   status: number;
-  beta: string | null;
-  thinking: unknown;
-  outputConfig: unknown;
+  /** The Gateway model id (the ai-language-model-id header). */
+  model: string | null;
+  /** providerOptions.anthropic: thinking, effort, disableParallelToolUse, fallbacks. */
+  anthropic: unknown;
+  /** The system prompt's cache breakpoint. */
+  systemCache: unknown;
   toolChoice: unknown;
   tools: string[];
-  fallbacks: unknown;
-  /** Each message as role:block+block, e.g. "assistant:thinking+tool_use". */
+  /** Each message as role:part+part, e.g. "assistant:reasoning+tool-call". */
   messages: string[];
   error?: string;
 };
 
 type WireBody = {
-  thinking?: unknown;
-  output_config?: unknown;
-  tool_choice?: unknown;
+  providerOptions?: { anthropic?: unknown };
+  toolChoice?: unknown;
   tools?: { name?: string; type?: string }[];
-  fallbacks?: unknown;
-  messages?: { role: string; content: string | { type: string }[] }[];
+  prompt?: {
+    role: string;
+    content: string | { type: string }[];
+    providerOptions?: { anthropic?: { cacheControl?: unknown } };
+  }[];
 };
 
 function recordingFetch(log: Wire[]): typeof fetch {
@@ -113,17 +123,17 @@ function recordingFetch(log: Wire[]): typeof fetch {
     const response = await fetch(input, init);
     const body = JSON.parse(String(init?.body ?? "{}")) as WireBody;
     const headers = new Headers(init?.headers);
+    const prompt = body.prompt ?? [];
     log.push({
       status: response.status,
-      beta: headers.get("anthropic-beta"),
-      thinking: body.thinking,
-      outputConfig: body.output_config,
-      toolChoice: body.tool_choice,
+      model: headers.get("ai-language-model-id"),
+      anthropic: body.providerOptions?.anthropic,
+      systemCache: prompt.find((m) => m.role === "system")?.providerOptions?.anthropic?.cacheControl,
+      toolChoice: body.toolChoice,
       tools: (body.tools ?? []).map((t) => t.name ?? t.type ?? "?"),
-      fallbacks: body.fallbacks,
-      messages: (body.messages ?? []).map(
-        (m) => `${m.role}:${typeof m.content === "string" ? "text" : m.content.map((c) => c.type).join("+")}`,
-      ),
+      messages: prompt
+        .filter((m) => m.role !== "system")
+        .map((m) => `${m.role}:${typeof m.content === "string" ? "text" : m.content.map((c) => c.type).join("+")}`),
       ...(!response.ok && { error: await response.clone().text() }),
     });
     return response;
@@ -197,10 +207,11 @@ async function runTurn(history: StudioUIMessage[], step: Step, ctx: StudioToolCo
   const messages = continuation ? [...history.slice(0, -1), incoming] : [...history, incoming];
 
   const wire: Wire[] = [];
-  const anthropic = createAnthropic({ fetch: recordingFetch(wire) });
+  const gateway = createGateway({ fetch: recordingFetch(wire) });
   const options = studioProviderOptions(model);
   const providerOptions = BIND
     ? {
+        ...options,
         anthropic: {
           ...options.anthropic,
           thinking: { ...options.anthropic.thinking, blockBinding: { prefixMismatchBehavior: BIND } },
@@ -217,7 +228,7 @@ async function runTurn(history: StudioUIMessage[], step: Step, ctx: StudioToolCo
   const writeCalls = new Set<string>();
 
   const result = streamText({
-    model: anthropic(model),
+    model: gateway(model),
     instructions: {
       role: "system",
       content: STUDIO_SYSTEM_PROMPT,
@@ -299,7 +310,7 @@ async function runTurn(history: StudioUIMessage[], step: Step, ctx: StudioToolCo
       (s) => ((s.providerMetadata?.anthropic as { inputTransformations?: unknown[] } | undefined)?.inputTransformations ?? []),
     ),
     warnings: steps.flatMap((s) => (s.warnings ?? []).map((w) => JSON.stringify(w))),
-    usage: usage ? usageLogLine(model, usage, steps.length) : null,
+    usage: usage ? usageLogLine(model, usage, steps) : null,
     firstCanvas,
     firstText,
     seconds: since(),

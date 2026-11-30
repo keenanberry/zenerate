@@ -8,7 +8,9 @@
  *   STUDIO_MODEL=claude-sonnet-5-5 npx tsx scripts/measure-pacing.ts [samples] [--save <dir>]
  *
  * Calls the real Anthropic API with the route's prompt, tools and settings
- * (src/lib/chat/model.ts): a few cents per brief on Sonnet. Progress goes to
+ * (src/lib/chat/model.ts): a few cents per brief on Sonnet. It goes to
+ * Anthropic directly with ANTHROPIC_API_KEY, not through AI Gateway as the
+ * route does, so it measures the model without the Gateway in the way. Progress goes to
  * stderr, a summary to stdout.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -19,7 +21,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { STUDIO_SYSTEM_PROMPT } from "../src/lib/ai/prompts";
 import { findPacingIssues, pacingNote } from "../src/lib/meditation/pacing";
 import { studioTools, type StudioToolContext } from "../src/lib/chat/tools";
-import { studioModel, studioProviderOptions } from "../src/lib/chat/model";
+import { anthropicModelId, studioModel, studioProviderOptions } from "../src/lib/chat/model";
 
 config({ path: ".env.local", quiet: true });
 
@@ -50,7 +52,7 @@ async function firstDraft(brief: string): Promise<string | null> {
   };
   const ctx = { supabase: {}, userId: "u", chatId: "c" } as StudioToolContext;
   const result = streamText({
-    model: createAnthropic()(model),
+    model: createAnthropic()(anthropicModelId(model)),
     instructions: { role: "system", content: STUDIO_SYSTEM_PROMPT },
     messages: [{ role: "user", content: brief }],
     tools,

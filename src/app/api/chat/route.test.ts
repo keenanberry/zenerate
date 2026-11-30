@@ -11,7 +11,7 @@ const { mockGetUser, mockLoadChat, mockLoadMessages, mockSaveMessages, mockTouch
     mockSaveMessages: vi.fn(),
     mockTouchChat: vi.fn(),
     mockReserve: vi.fn(),
-    model: { current: null as unknown },
+    model: { current: null as unknown, ids: [] as string[] },
   }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -20,9 +20,17 @@ vi.mock("@/lib/supabase/server", () => ({
 // Messages and the turn ledger are written on the service role.
 const SERVICE = { service: true };
 vi.mock("@/lib/supabase/service-role", () => ({ createClient: () => SERVICE }));
-vi.mock("@ai-sdk/anthropic", () => ({
-  anthropic: () => model.current,
-}));
+// The route reaches the model through AI Gateway; everything else in `ai` is real.
+vi.mock("ai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("ai")>();
+  return {
+    ...actual,
+    gateway: (id: string) => {
+      model.ids.push(id);
+      return model.current;
+    },
+  };
+});
 vi.mock("@/lib/chat/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/chat/store")>();
   return {
@@ -58,6 +66,8 @@ function textModel(text: string) {
               inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
               outputTokens: { total: 5, text: 5, reasoning: undefined },
             },
+            // What the Gateway reports on each model call.
+            providerMetadata: { gateway: { cost: "0.0045405", generationId: "gen_test" } },
           },
         ],
       }),
@@ -89,6 +99,7 @@ describe("POST /api/chat", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     model.current = textModel("Here is a meditation to unwind.");
+    model.ids = [];
     mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } } });
     mockLoadChat.mockResolvedValue({ id: CHAT_ID, user_id: "user-1", meditation_id: null, title: null });
     mockLoadMessages.mockResolvedValue([]);
@@ -216,6 +227,40 @@ describe("POST /api/chat", () => {
     expect(call.maxOutputTokens).toBeGreaterThan(0);
     // setDetails must not run before the writeScript that creates the meditation.
     expect(call.providerOptions?.anthropic).toMatchObject({ disableParallelToolUse: true });
+  });
+
+  it("runs the studio model through the Gateway, from the bare id production sets", async () => {
+    process.env.STUDIO_MODEL = "claude-sonnet-5-5";
+    const res = await POST(post({ chatId: CHAT_ID, message: userMessage("hi") }));
+    await drain(res);
+    expect(model.ids).toEqual(["anthropic/claude-sonnet-5.5"]);
+    const call = (model.current as MockLanguageModelV4).doStreamCalls[0];
+    // Served by Anthropic itself, where the BYOK key and these options apply.
+    expect(call.providerOptions?.gateway).toEqual({ only: ["anthropic"] });
+    // Anthropic's options ride under their own key through the Gateway.
+    expect(call.providerOptions?.anthropic).toEqual({
+      thinking: { type: "adaptive" },
+      effort: "low",
+      disableParallelToolUse: true,
+      fallbacks: "default",
+    });
+    expect(call.prompt[0].providerOptions).toEqual({ anthropic: { cacheControl: { type: "ephemeral" } } });
+  });
+
+  it("logs the turn's usage with the Gateway's reported cost", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const res = await POST(post({ chatId: CHAT_ID, message: userMessage("hi") }));
+    await drain(res);
+    const line = info.mock.calls.find((c) => c[0] === "[chat] usage");
+    expect(line).toBeDefined();
+    expect(JSON.parse(line![1] as string)).toMatchObject({
+      model: "anthropic/claude-sonnet-5",
+      steps: 1,
+      inputTokens: 10,
+      outputTokens: 5,
+      gatewayCostUsd: 0.00454,
+    });
+    info.mockRestore();
   });
 
   it("continues a stored assistant message when a client tool result comes back", async () => {

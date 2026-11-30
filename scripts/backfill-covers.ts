@@ -62,7 +62,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { generateText, Output } from "ai";
-import { studioModel } from "../src/lib/chat/model";
+import { anthropicModelId, studioModel } from "../src/lib/chat/model";
 import { generateCover } from "../src/lib/cover/generate";
 import { COVER_MODEL } from "../src/lib/cover/model";
 import { CoverChangedError, storeCover } from "../src/lib/cover/store";
@@ -205,7 +205,7 @@ async function generate(supabase: SupabaseClient, options: Options, target: stri
     try {
       const ask = async (request: string) => {
         const { output } = await generateText({
-          model: anthropic(model),
+          model: anthropic(anthropicModelId(model)),
           system: COVER_SUBJECT_SYSTEM,
           prompt: request,
           output: Output.object({ schema: coverChoiceSchema }),

@@ -4,7 +4,7 @@ Everything left before signups open that only the operator can do: a phone, a da
 account, or a judgment call. Agents keep this file current. When you finish an item, tick it
 and add the date, or tell an agent and it will. Each item names the task file with the detail.
 
-Last updated: 2026-11-23. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
+Last updated: 2026-11-30. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
 
 ## 1. Protect the spend (do first)
 
@@ -108,6 +108,23 @@ mails a link where the new `/login` asks for a code. Until Google is on, the but
       Length **6** and Email OTP Expiration **3600**. `/login` and the emails say six digits and an hour.
 - [x] 2026-11-16: Know that Google's consent screen will say "continue to xnvqjqobegcpkigkmoct.supabase.co"
       unless you buy Supabase's custom domain add-on. It works either way.
+
+### Studio chat on AI Gateway (ZEN-16, `tasks/post-ship/ai-gateway.md`)
+
+Merging the ZEN-16 pull request moves every studio chat turn onto the Gateway at once, with
+no fallback to the direct Anthropic key. Do these **before it merges**:
+
+- [ ] Vercel → AI Gateway → BYOK: add the Anthropic key, so Claude calls bill to it and not
+      to Gateway credits (the free tier's $5 a month would not last a day of chats, and may
+      not include these models).
+- [ ] With the key in place, one live check, or ask the room's lead to run it:
+      `STUDIO_MODEL=claude-sonnet-5-5 npx tsx scripts/measure-studio-rewrites.ts gw 1 9` with
+      `AI_GATEWAY_API_KEY` set (production's model, and scenario 9 is the grief brief that
+      exercises Sonnet 5.5's refusal fallback). Every turn should finish without an error,
+      the usage line should show `cacheReadTokens` above 0 from the second step,
+      `reasoningTokens` above 0 and a `gatewayCostUsd`, and the Gateway log should show the
+      request as BYOK with provider `anthropic`. The Gateway falls back to its own
+      credentials if the BYOK key fails, so a request logged as non-BYOK means a bad key.
 
 ## 3. Seed Discover on your iPhone (task 37)
 
