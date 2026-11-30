@@ -165,7 +165,7 @@ After the redesign merges (these replace the old 35, 42 and 43 checks):
 After the app shell's navigation merges (app shell PR 1,
 `docs/superpowers/plans/2026-11-21-app-shell-navigation.md`):
 
-- [ ] Installed app on iPhone: the bottom bar (Library, Discover, Create) sits above the
+- [x] 2026-11-30: Installed app on iPhone: the bottom bar (Library, Discover, Create) sits above the
       home indicator; the last row of a long list (Library, Discover) and the footer
       scroll clear of it; in the studio the bar is gone and the back chevron beside the
       chat title returns to Create. The app's start page moved from `/dashboard` to
@@ -174,26 +174,26 @@ After the app shell's navigation merges (app shell PR 1,
 
 After the bottom sheets merge (app shell PR 3, same plan):
 
-- [ ] iPhone, in Safari and the installed app: drag a sheet closed by its handle (the
+- [x] 2026-11-30: iPhone, in Safari and the installed app: drag a sheet closed by its handle (the
       meditation "…", say), and a short drag springs back; Add tag, Edit collection, and
       New collection inside Add to collection keep the field above the keyboard; "Add to
       collection" from the meditation "…" closes the menu and then opens the collection
       sheet; with the theme on Light, the session player's "…" sheet is dark.
-- [ ] iPhone: on Library → Collections, a collection's "…" → Edit collection opens the
+- [x] 2026-11-30: iPhone: on Library → Collections, a collection's "…" → Edit collection opens the
       Edit sheet with the keyboard up on Name, and the keyboard stays up (it must not drop
       a moment later as the menu sheet finishes closing).
-- [ ] iPhone, after the avatar upload PR merges: on Account, Add photo → pick a photo from the
+- [x] 2026-11-30: iPhone, after the avatar upload PR merges: on Account, Add photo → pick a photo from the
       library (and once from the camera). The circle shows the middle of the photo and the
       Library header's avatar shows it too. Change photo to a different one, then Remove; each
       time the avatar updates without a reload of your own. Safari cannot encode WebP, so the
       stored file is a JPEG there (`docs/superpowers/specs/2026-11-21-avatar-upload-design.md`).
-- [ ] iPhone, after the install-prompt PR merges, in **Safari** (not the installed app): the
+- [x] 2026-11-30: iPhone, after the install-prompt PR merges, in **Safari** (not the installed app): the
       Library opens with a "Get the Zenerate app" card above the rows. Show me how → a sheet
       with three steps (Share, Add to Home Screen, Add); follow them and the icon lands on the
       home screen. In the installed app, Account → App → "Install the app" says "Installed on
       this device". Back in Safari, Not now hides the card; Account → Install the app still
       opens the steps.
-- [ ] Installed app on the iPhone, after the install-prompt PR merges: swipe the app away in
+- [x] 2026-11-30: Installed app on the iPhone, after the install-prompt PR merges: swipe the app away in
       the app switcher, then open it cold from the home screen onto the Library. The install
       card never appears, **not even for a frame**, and the rows don't move as it loads. (The
       server cannot tell the installed app apart; a script in the page's head marks it from
@@ -296,20 +296,20 @@ Merging PR 1 applies `20261121010000_meditation_covers.sql` to production: the p
 generates yet, so nothing changes visibly
 (`docs/superpowers/plans/2026-11-21-generated-cover-art.md`).
 
-- [ ] Right after the merge, before anything else: Supabase → Integrations (GitHub) or
+- [x] 2026-11-30 (Supabase check green on the merge commit; Discover and a meditation page loaded after the deploy): Right after the merge, before anything else: Supabase → Integrations (GitHub) or
       Database → Migrations shows `20261121010000_meditation_covers` as applied. This
       deploy's code selects `cover_path` on every meditation read, so if the migration
       failed (or has not applied yet), every meditation page errors and Discover, the
       Library and the landing row come up empty (Postgres 42703). If it failed: in Vercel,
       promote the previous production deployment until the migration is fixed and applied.
-- [ ] Right after the merge, signed out: `/discover` and the landing page still load with
+- [x] 2026-11-30 (verified signed out after the deploy): Right after the merge, signed out: `/discover` and the landing page still load with
       their shelves (the two functions were dropped and recreated). Then in the site's
       DevTools console with the publishable key against
       `https://<project>.supabase.co/rest/v1/`: `GET /meditations?select=id,cover_path&limit=1`
       returns 200, and `GET /meditations?select=cover_generations&limit=1` returns 42501.
 - [ ] Supabase → Storage: `meditation-covers` exists, public, 2 MB limit, WebP, JPEG and
       PNG, with no policies on it (only the service role writes covers).
-- [ ] ~~Once covers exist: Vercel → Usage → Image Optimization.~~ Superseded by PR 2:
+- [x] 2026-11-30 (superseded): ~~Once covers exist: Vercel → Usage → Image Optimization.~~ Superseded by PR 2:
       covers are no longer optimized by Vercel (the Hobby quota would run out within a
       few hundred covers). Each is stored as a 1024px WebP and a 256px thumbnail and
       served from Supabase as stored; the egress item under PR 2 replaces this one.
@@ -322,14 +322,14 @@ service role only. The studio agent then makes a cover after each new meditation
 script, through Vercel AI Gateway (`bfl/flux-2-klein-9b`), authenticated by the
 deployment's own OIDC token: no env var to set.
 
-- [ ] Right after the merge: Supabase → Database → Migrations shows
+- [x] 2026-11-30 (Supabase check green on the merge commit; `/api/chat` answered 401, not 500): Right after the merge: Supabase → Database → Migrations shows
       `20261121020000_cover_generation_rpc` as applied. If it has not, every `makeCover`
       fails (the designed cover stays and the agent says so) but nothing else breaks.
 - [ ] Right after the merge, in the site's DevTools console with the publishable key, signed
       out and then signed in: `POST /rest/v1/rpc/reserve_cover_generation` with
       `{"p_meditation":"<any meditation id>"}` returns 42501 both times, and that
       meditation's cover count does not change.
-- [ ] On the iPhone: make a new meditation in the studio. "Making a cover" shows in the chat
+- [x] 2026-11-30: On the iPhone: make a new meditation in the studio. "Making a cover" shows in the chat
       after the details, the canvas (open the sheet) shows the new photo beside the title
       within about 10 seconds, and after the audio the meditation's page and Library row
       show it. Then ask for a different cover ("make the cover a misty pine forest"): it
@@ -357,9 +357,9 @@ changes the style line every cover is generated with: the old one opened "Square
 image for a guided meditation app.", and FLUX drew about one cover in three as a rounded
 app icon on white, whose corners showed as white slivers in a card.
 
-- [ ] After the merge, on the iPhone: make a meditation in the studio; its cover fills the
+- [x] 2026-11-30: After the merge, on the iPhone: make a meditation in the studio; its cover fills the
       square to the corners, with no white around the picture.
-- [ ] Backfill production's public meditations, from the repo on the Mac, **when nobody
+- [x] 2026-11-30 (all 19 with `--all`, reviewed by the operator before commit; 2–5 regenerated with distinct subjects, #9 replaced with the monk, #15 illustrated): Backfill production's public meditations, from the repo on the Mac, **when nobody
       is in the studio**: the backfill uses four of the Gateway's five image requests a
       minute, and a studio cover made meanwhile may fail. Nothing reaches production
       until the commit step, and the script prints the project it targets (and where
@@ -385,7 +385,7 @@ app icon on white, whose corners showed as white slivers in a card.
          added. A meditation that got a cover from the studio since generation keeps it
          ("skipped: a cover appeared since generation"); a second commit changes nothing.
       6. `unset SRK`. Signed out, `/discover` shows the photos; on a phone too.
-- [ ] Decide whether private meditations get backfilled covers too (`--all` in step 2).
+- [x] 2026-11-30 (yes: `--all`): Decide whether private meditations get backfilled covers too (`--all` in step 2).
       Each one's title, description and tags go to Anthropic for the subject, as they do
       for a meditation made in the studio.
 
@@ -396,10 +396,10 @@ illustration, which the studio and the backfill choose for a children's meditati
 person may be the subject when the meditation is about something a person does, and the
 backfill lists the subjects it has already used so covers stop converging on one scene.
 
-- [ ] After the merge, on the iPhone: ask the studio for a bedtime meditation for a child;
+- [x] 2026-11-30: After the merge, on the iPhone: ask the studio for a bedtime meditation for a child;
       its cover is a soft illustration. Ask for one before a race or a recital; a person
       may appear, seen from behind, in silhouette or at a distance.
-- [ ] Optional: regenerate the backfilled covers that converged ("misty forest in golden
+- [x] 2026-11-30 (2–5 regenerated 2026-11-21): Optional: regenerate the backfilled covers that converged ("misty forest in golden
       light") with `--ids <a,b,…> --replace` (steps 3–5 above). Each request lists the
       subjects already in that review folder, so reuse the production folder.
       `--style photograph|illustration` fixes the style when Claude's choice is wrong.
