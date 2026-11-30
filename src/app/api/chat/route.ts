@@ -9,8 +9,8 @@ import {
   streamText,
   toUIMessageStream,
   validateUIMessages,
+  gateway,
 } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
 import { MAX_MESSAGE_CHARS, reserveChatTurn } from "@/lib/ai/quota";
 import { createClient } from "@/lib/supabase/server";
@@ -195,7 +195,10 @@ export async function POST(req: Request) {
 
   const model = studioModel();
   const result = streamText({
-    model: anthropic(model),
+    // Through AI Gateway: a deployment authenticates with its OIDC token, and
+    // the Gateway bills Anthropic with the key set up in its dashboard (BYOK).
+    // There is no direct-Anthropic fallback here.
+    model: gateway(model),
     // A cache breakpoint on the system prompt caches tools + prompt (~3k
     // tokens), which every step of every turn re-sends.
     instructions: {
@@ -216,8 +219,9 @@ export async function POST(req: Request) {
     maxOutputTokens: 8000,
     providerOptions: studioProviderOptions(model),
     // Real cost per turn, for pricing (task 47): sum these over a chat.
+    // gatewayCostUsd is the Gateway's own figure (providerMetadata.gateway.cost).
     onEnd: ({ totalUsage, steps }) => {
-      console.info("[chat] usage", JSON.stringify(usageLogLine(model, totalUsage, steps.length)));
+      console.info("[chat] usage", JSON.stringify(usageLogLine(model, totalUsage, steps)));
     },
   });
 

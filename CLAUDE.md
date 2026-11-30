@@ -6,8 +6,8 @@ AI-powered meditation script and audio generation platform.
 
 - **Next.js 16** — App Router, TypeScript, Tailwind CSS v4, shadcn/ui (amethyst-haze theme)
 - **Supabase** — Postgres, Auth (email/password), Storage
-- **AI SDK 7** — `@ai-sdk/anthropic` for the studio chat agent (streaming, tools)
-  The model is set by `STUDIO_MODEL` (`src/lib/chat/model.ts`); production runs `claude-sonnet-5-5`. Compare models with `scripts/measure-studio-rewrites.ts` before switching (task 47).
+- **AI SDK 7** + **Vercel AI Gateway** — the studio chat agent (streaming, tools) and cover images go through the Gateway (`gateway` from `ai`), with Claude billed to the operator's Anthropic key (BYOK). Locally it needs `AI_GATEWAY_API_KEY` or a pulled `VERCEL_OIDC_TOKEN` (`.env.example`); the measurement scripts other than `measure-studio-rewrites.ts` call `@ai-sdk/anthropic` directly with `ANTHROPIC_API_KEY`.
+  The model is set by `STUDIO_MODEL` (`src/lib/chat/model.ts`) as a Gateway id; production runs `claude-sonnet-5-5`, which maps to `anthropic/claude-sonnet-5.5`. Compare models with `scripts/measure-studio-rewrites.ts` before switching (task 47).
 - **Vercel Workflow** + **Vercel Sandbox** — durable orchestration and ephemeral FFmpeg compute
 - **ElevenLabs** — text-to-speech
 - **wavesurfer.js** — audio player with waveform

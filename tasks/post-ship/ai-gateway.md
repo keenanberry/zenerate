@@ -1,8 +1,26 @@
 # Route Model Calls Through Vercel AI Gateway
 
-**Status:** Not started. The Gateway is already on for the zenerate Vercel project (free
-tier); generated covers use it for images first
-(`docs/superpowers/specs/2026-11-21-generated-cover-art-design.md`).
+**Status:** Studio chat routed through the Gateway (2026-11-30, ZEN-16). Generated covers
+already used it for images (`docs/superpowers/specs/2026-11-21-generated-cover-art-design.md`).
+
+- **Shipped:** `/api/chat` and `scripts/measure-studio-rewrites.ts` call
+  `gateway(studioModel())`. Models are Gateway ids (`anthropic/claude-sonnet-5`,
+  `anthropic/claude-sonnet-5.5`, `anthropic/claude-haiku-5.5`; Gateway slugs use a dot);
+  `STUDIO_MODEL=claude-sonnet-5-5` still works and maps to the Gateway id. Anthropic's
+  options (adaptive thinking, low effort, `disableParallelToolUse`, Sonnet 5.5's
+  `fallbacks: "default"`) and the system prompt's `cacheControl` travel under
+  `providerOptions.anthropic`, which the Gateway provider sends as they are;
+  `providerOptions.gateway.only: ["anthropic"]` keeps the models off Bedrock and Vertex. The
+  `[chat] usage` line adds `gatewayCostUsd`, the sum over the turn's steps of
+  `providerMetadata.gateway.cost` (a decimal string per model call). No fallback to
+  `ANTHROPIC_API_KEY` in the route (decided); the key stays for the direct scripts.
+- **Left:** the operator adds the Anthropic key in the Gateway dashboard (BYOK; until
+  then Claude calls bill to Gateway credits, and the free tier may not include these
+  models). Then one live run of `measure-studio-rewrites.ts` to confirm thinking, cache
+  reads and the Sonnet 5.5 refusal fallback reach Anthropic (only offline checks so
+  far). Evals (below) are the next task; `gatewayModelId()` in `src/lib/chat/model.ts`
+  already accepts any `provider/model` for them.
+
 **Priority:** Post-ship
 **Related:** [Analytics](./analytics.md), [Error tracking](./error-tracking.md), [Admin dashboard](./admin-dashboard.md)
 
