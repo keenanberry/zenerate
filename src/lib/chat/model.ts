@@ -48,7 +48,7 @@ function isStudioModel(value: string): value is StudioModel {
 export function studioModel(env: string | undefined = process.env.STUDIO_MODEL): StudioModel {
   if (env === undefined || env === "") return DEFAULT_STUDIO_MODEL;
   if (isStudioModel(env)) return env;
-  if (env in ALIASES) return ALIASES[env];
+  if (Object.hasOwn(ALIASES, env)) return ALIASES[env];
   console.warn(
     `[chat] STUDIO_MODEL "${env}" is not one of ${STUDIO_MODELS.join(", ")}; using ${DEFAULT_STUDIO_MODEL}`,
   );
@@ -63,7 +63,7 @@ export function studioModel(env: string | undefined = process.env.STUDIO_MODEL):
  */
 export function gatewayModelId(value: string): string {
   if (isStudioModel(value)) return value;
-  if (value in ALIASES) return ALIASES[value];
+  if (Object.hasOwn(ALIASES, value)) return ALIASES[value];
   if (/^[a-z0-9-]+\/[^/\s]+$/i.test(value)) return value;
   throw new Error(`"${value}" is not a Gateway model id (provider/model)`);
 }

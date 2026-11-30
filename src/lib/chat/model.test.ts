@@ -47,7 +47,10 @@ describe("studioModel", () => {
     expect(studioModel("claude-sonet-5-5")).toBe(DEFAULT_STUDIO_MODEL);
     // Production takes only the measured models, not any Gateway model.
     expect(studioModel("openai/gpt-5.5")).toBe(DEFAULT_STUDIO_MODEL);
-    expect(warn).toHaveBeenCalledTimes(2);
+    // Object.prototype's keys are not aliases.
+    expect(studioModel("constructor")).toBe(DEFAULT_STUDIO_MODEL);
+    expect(studioModel("toString")).toBe(DEFAULT_STUDIO_MODEL);
+    expect(warn).toHaveBeenCalledTimes(4);
     warn.mockRestore();
   });
 });
@@ -63,6 +66,7 @@ describe("gatewayModelId", () => {
   it("rejects a value that is not provider/model", () => {
     expect(() => gatewayModelId("gpt-5.5")).toThrow();
     expect(() => gatewayModelId("")).toThrow();
+    expect(() => gatewayModelId("constructor")).toThrow();
   });
 });
 

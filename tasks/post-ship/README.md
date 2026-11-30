@@ -30,7 +30,7 @@ caps and no billing yet; the task file holds the cost model and what to measure.
 | [Chat deletion](./chat-deletion.md) | **Done 2026-11-20 (ZEN-4).** The owner deletes a chat from the studio or `/account` |
 | [Audio storage on R2](./audio-storage-r2.md) | Move generated MP3s to Cloudflare R2 (10 GB free, free egress) if Supabase's 1 GB fills before sign-ups justify Pro. Trigger: storage at about 0.8 GB, or ElevenLabs past Starter |
 | [Error tracking](./error-tracking.md) | **Moved to ship 51** (2026-10-23). Sentry or similar for production visibility |
-| [AI gateway](./ai-gateway.md) | Route model calls through Vercel AI Gateway for token/cost/latency visibility. **2026-11-21:** move the studio agent onto it with the operator's own Anthropic key, and compare other models on whole studio conversations |
+| [AI gateway](./ai-gateway.md) | Route model calls through Vercel AI Gateway for token/cost/latency visibility. **2026-11-21:** move the studio agent onto it with the operator's own Anthropic key, and compare other models on whole studio conversations. **2026-11-30:** studio chat routed through it (ZEN-16); BYOK, the live check and evals left |
 | [Agent user memory](./agent-user-memory.md) | Remember user preferences across generations. Unblocked by the chat agent (ship 29) |
 | [Generated cover art](./generated-cover-art.md) | Per-meditation artwork replacing the designed covers from ship task 35. **Designed 2026-11-21** (`docs/superpowers/specs/2026-11-21-generated-cover-art-design.md`); custom uploads still open |
 | [Image moderation](./image-moderation.md) | Check uploaded images (profile photos now, custom covers later) before they are stored; an upload quota; report and takedown. Before signups open |

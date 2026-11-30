@@ -118,10 +118,13 @@ no fallback to the direct Anthropic key. Do these **before it merges**:
       to Gateway credits (the free tier's $5 a month would not last a day of chats, and may
       not include these models).
 - [ ] With the key in place, one live check, or ask the room's lead to run it:
-      `npx tsx scripts/measure-studio-rewrites.ts gw 1 5` with `AI_GATEWAY_API_KEY` set.
-      Every turn should finish without an error, the usage line should show
-      `cacheReadTokens` above 0 from the second step and a `gatewayCostUsd`, and the Gateway
-      log should show the request as BYOK.
+      `STUDIO_MODEL=claude-sonnet-5-5 npx tsx scripts/measure-studio-rewrites.ts gw 1 9` with
+      `AI_GATEWAY_API_KEY` set (production's model, and scenario 9 is the grief brief that
+      exercises Sonnet 5.5's refusal fallback). Every turn should finish without an error,
+      the usage line should show `cacheReadTokens` above 0 from the second step,
+      `reasoningTokens` above 0 and a `gatewayCostUsd`, and the Gateway log should show the
+      request as BYOK with provider `anthropic`. The Gateway falls back to its own
+      credentials if the BYOK key fails, so a request logged as non-BYOK means a bad key.
 
 ## 3. Seed Discover on your iPhone (task 37)
 
