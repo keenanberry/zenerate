@@ -74,13 +74,22 @@ export function anthropicModelId(model: StudioModel): string {
 }
 
 /**
+ * Gateway routing for a model. An Anthropic model is served by Anthropic
+ * itself: the Gateway can also serve one from Bedrock or Vertex, which bill
+ * outside the BYOK key and lack Anthropic-only behaviour (the server-side
+ * refusal fallback, thinking bound to the tool list). Any other provider's
+ * model (the evals) routes as the Gateway chooses.
+ */
+export function gatewayRouting(modelId: string): { only: string[] } | undefined {
+  return modelId.startsWith("anthropic/") ? { only: ["anthropic"] } : undefined;
+}
+
+/**
  * Provider options for a studio turn. Anthropic's travel under the same
  * `anthropic` key through the Gateway: the Gateway provider sends the call's
  * providerOptions as they are, and the Gateway hands them to Anthropic.
  *
- * - Anthropic only. The Gateway can serve these models from Bedrock or
- *   Vertex too, which bill outside the BYOK key and differ on the options
- *   below (the refusal fallback is Anthropic's own API).
+ * - Anthropic only (gatewayRouting).
  * - Adaptive thinking at low effort, set on purpose: omitting `thinking` runs
  *   adaptive anyway on all three, and Haiku 5.5 defaults to `medium` effort.
  *   Low keeps the structural planning a script needs (arc, silence budget)
@@ -91,8 +100,9 @@ export function anthropicModelId(model: StudioModel): string {
  *   and Sonnet 5 is the fallback target itself.
  */
 export function studioProviderOptions(model: StudioModel) {
+  const routing = gatewayRouting(model);
   return {
-    gateway: { only: ["anthropic"] },
+    ...(routing && { gateway: routing }),
     anthropic: {
       thinking: { type: "adaptive" as const },
       effort: "low" as const,

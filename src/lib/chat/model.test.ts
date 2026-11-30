@@ -4,6 +4,7 @@ import {
   DEFAULT_STUDIO_MODEL,
   STUDIO_MODELS,
   anthropicModelId,
+  gatewayRouting,
   gatewayCost,
   gatewayModelId,
   narrowsToolsForAudio,
@@ -62,6 +63,18 @@ describe("gatewayModelId", () => {
   it("rejects a value that is not provider/model", () => {
     expect(() => gatewayModelId("gpt-5.5")).toThrow();
     expect(() => gatewayModelId("")).toThrow();
+  });
+});
+
+describe("gatewayRouting", () => {
+  it("pins an Anthropic model to Anthropic itself", () => {
+    expect(gatewayRouting("anthropic/claude-sonnet-5.5")).toEqual({ only: ["anthropic"] });
+    expect(gatewayRouting("anthropic/claude-opus-5.5")).toEqual({ only: ["anthropic"] });
+  });
+
+  it("leaves another provider's model to the Gateway's routing", () => {
+    expect(gatewayRouting("openai/gpt-5.5")).toBeUndefined();
+    expect(gatewayRouting("google/gemini-3.8-flash")).toBeUndefined();
   });
 });
 

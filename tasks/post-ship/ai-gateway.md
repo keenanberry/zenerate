@@ -10,7 +10,8 @@ already used it for images (`docs/superpowers/specs/2026-11-21-generated-cover-a
   options (adaptive thinking, low effort, `disableParallelToolUse`, Sonnet 5.5's
   `fallbacks: "default"`) and the system prompt's `cacheControl` travel under
   `providerOptions.anthropic`, which the Gateway provider sends as they are;
-  `providerOptions.gateway.only: ["anthropic"]` keeps the models off Bedrock and Vertex. The
+  `providerOptions.gateway.only: ["anthropic"]` (from `gatewayRouting()`, `anthropic/*` ids
+  only) keeps them off Bedrock and Vertex. The
   `[chat] usage` line adds `gatewayCostUsd`, the sum over the turn's steps of
   `providerMetadata.gateway.cost` (a decimal string per model call). No fallback to
   `ANTHROPIC_API_KEY` in the route (decided); the key stays for the direct scripts.
