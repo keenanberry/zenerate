@@ -28,6 +28,36 @@ key, and use it to **compare other models for script writing**.
 - **Auth.** Vercel deployments get an OIDC token automatically; local dev uses
   `vercel env pull` (`VERCEL_OIDC_TOKEN`, about 12h) or an `AI_GATEWAY_API_KEY`.
 
+## Evals (operator, 2026-11-23)
+
+The point of moving the studio agent onto the Gateway is also to **find the cheapest model
+that still writes good meditations**, with numbers rather than impressions. Scope agreed in
+conversation, not yet designed (start with a short brainstorm on how much script quality
+the operator would trade for cost):
+
+- **A fixed brief set** run through the real studio tools headless, one conversation each:
+  a sleep meditation with a 10-to-1 countdown, box breathing, 4-7-8 breathing, a 60-minute
+  practice (long SILENCE budget), a body scan, a kids' bedtime meditation, and a revision
+  turn ("make it shorter", "add a countdown").
+- **Automatic scores per run**, most of which already exist as code:
+  - length against the target (`reviewScript` / `LENGTH_TOLERANCE` in `src/lib/chat/tools.ts`);
+  - pacing: `findPacingIssues` (`src/lib/meditation/pacing.ts`, #161) on the first draft;
+    `scripts/measure-pacing.ts` already does this for six briefs (Sonnet 5.5 went 3/6 to
+    6/6 with the #161 prompt);
+  - valid markup (the parser's malformed-marker count);
+  - tool use: `writeScript` then `setDetails` then `makeCover` in the first turn, no extra
+    rewrites past the one-per-turn budget (task 41), no `offerAudio` unless asked;
+  - cost, tokens and latency per run from the Gateway's logs;
+  - optionally an LLM judge for "reads like a calm, natural meditation", kept separate from
+    the hard checks.
+- **Output:** one table per run of the suite: model × brief, pass/fail per check, cost and
+  time, and the cheapest model that passes everything. Run it before any `STUDIO_MODEL`
+  change (CLAUDE.md already says to compare before switching).
+- **Cost of running it:** script generation only, no audio or images (stub `makeCover` as
+  `measure-studio-rewrites.ts` does).
+- **Related narration work, not part of this task:** request stitching and count runs in
+  the audio pipeline (#162) and the ElevenLabs v3 exploration (`elevenlabs-v3.md`).
+
 ## Why it matters
 
 There is currently **no visibility into model usage at all**. `/api/generate` calls
