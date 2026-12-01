@@ -6,8 +6,8 @@ AI-powered meditation script and audio generation platform.
 
 - **Next.js 16** — App Router, TypeScript, Tailwind CSS v4, shadcn/ui (amethyst-haze theme)
 - **Supabase** — Postgres, Auth (email/password), Storage
-- **AI SDK 7** + **Vercel AI Gateway** — the studio chat agent (streaming, tools) and cover images go through the Gateway (`gateway` from `ai`), with Claude billed to the operator's Anthropic key (BYOK). Locally it needs `AI_GATEWAY_API_KEY` or a pulled `VERCEL_OIDC_TOKEN` (`.env.example`); the measurement scripts other than `measure-studio-rewrites.ts` call `@ai-sdk/anthropic` directly with `ANTHROPIC_API_KEY`.
-  The model is set by `STUDIO_MODEL` (`src/lib/chat/model.ts`) as a Gateway id; production runs `claude-sonnet-5-5`, which maps to `anthropic/claude-sonnet-5.5`. Compare models with `scripts/measure-studio-rewrites.ts` before switching (task 47).
+- **AI SDK 7** + **Vercel AI Gateway** — the studio chat agent (streaming, tools) and cover images go through the Gateway (`gateway` from `ai`), with Claude billed to the operator's Anthropic key (BYOK). Locally it needs `AI_GATEWAY_API_KEY` or a pulled `VERCEL_OIDC_TOKEN` (`.env.example`); the measurement scripts other than `measure-studio-rewrites.ts` and `eval-studio.ts` call `@ai-sdk/anthropic` directly with `ANTHROPIC_API_KEY`.
+  The model is set by `STUDIO_MODEL` (`src/lib/chat/model.ts`) as a Gateway id; production runs `claude-sonnet-5-5`, which maps to `anthropic/claude-sonnet-5.5`. Before changing `STUDIO_MODEL`, run the studio evals, `scripts/eval-studio.ts` (`--models a,b,...`), and switch only to a model that passes every hard check on every brief; `scripts/measure-studio-rewrites.ts` (task 47) is the per-turn wire and rewrite detail behind them.
 - **Vercel Workflow** + **Vercel Sandbox** — durable orchestration and ephemeral FFmpeg compute
 - **ElevenLabs** — text-to-speech
 - **wavesurfer.js** — audio player with waveform
@@ -58,7 +58,7 @@ Seeded test users: `alice@example.com` / `bob@example.com` — password `passwor
 | `src/components/` | UI components |
 | `supabase/migrations/` | SQL migrations |
 | `supabase/seed.sql` | Seed data (test users, meditations, collections) |
-| `scripts/` | Snapshot builder, audio integration test |
+| `scripts/` | Snapshot builder, audio integration test, studio evals (`eval-studio.ts`, replay in `scripts/lib/`) |
 
 ## Conventions
 

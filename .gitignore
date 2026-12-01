@@ -48,3 +48,6 @@ next-env.d.ts
 # Impeccable per-machine overrides
 .impeccable/config.local.json
 /.swc
+
+# studio eval output (scripts/eval-studio.ts)
+/.evals/
