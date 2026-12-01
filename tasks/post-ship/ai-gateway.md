@@ -117,6 +117,19 @@ Nobody passed every run. Sonnet 5.5 (production) passed 13/14; Haiku 5.5 passed 
 about 1/16 the cost, and most of its misses were `setDetails` tag retries. Production
 stays on Sonnet 5.5 until a model passes.
 
+### Second run (2026-12-01, ZEN-19)
+
+After strict studio tools, `setDetails` tags as an enum and tighter breath-count guidance
+(#169): 5 models × 7 briefs × 3 samples, $4.63 for the conversations:
+[`docs/evals/2026-12-01-second-run.md`](../../docs/evals/2026-12-01-second-run.md).
+Sonnet 5.5 went from 13/14 to 21/21, and GPT-6.1 Terra passed 21/21 at about a fifth of
+Sonnet's cost. Haiku 5.5 passed 19/21: the tag retries are gone, and two runs went over the
+rewrite budget. Gemini 4 Argon still calls `setDetails` alongside `writeScript`; the
+installed SDK has no switch to stop it. Gemini 4 Neon passed 20/21 but is slow and costs
+2.7× Sonnet. The report recommends Terra as the candidate, but production cannot run it
+until `STUDIO_MODELS` and the provider options support it, and a second run confirms it.
+`STUDIO_MODEL` stays on Sonnet 5.5 until the operator decides.
+
 ## Why it matters
 
 There is currently **no visibility into model usage at all**. `/api/generate` calls
