@@ -2,7 +2,7 @@
 
 **The question:** is another provider better than Sonnet 5.5 at writing studio meditations? Quality decides: hard-check pass rate, failure kinds, judge score and tone, and latency. Cost is shown for information only, because ElevenLabs, not the LLM, drives what a meditation costs.
 
-**Run:** 5 models × 7 briefs × 3 samples = 105 conversations through AI Gateway, after ZEN-19's changes (#169): strict studio tools, `setDetails` tags as an enum of the vocabulary, and tighter breath-count pacing guidance. The harness is the same as the [first run's](2026-12-01-first-run.md): the real studio prompt and tools, `makeCover` stubbed, Sonnet 5.5 as judge. Concurrency 10, about 9 minutes. Haiku 5.5 was in the run before the scope dropped it. Its row is kept below, but it is not analysed further.
+**Run:** 5 models × 7 briefs × 3 samples = 105 conversations through AI Gateway, after ZEN-19's changes (#169): strict studio tools, `setDetails` tags as an enum of the vocabulary, and tighter breath-count pacing guidance. The harness is the same as the [first run's](2026-12-01-first-run.md): the real studio prompt and tools, `makeCover` stubbed, Sonnet 5.5 as judge. Concurrency 10, about 9 minutes. Haiku 5.5 ran before it was dropped from scope; its row is kept for reference.
 
 ```
 npx tsx scripts/eval-studio.ts \
@@ -52,19 +52,21 @@ The hard checks and the judge miss one difference, and it shows in what the pers
 
 In the scripts themselves, Terra adds kind opt-outs for breath holds ("If holding your breath feels unpleasant, breathe naturally instead"), which the judge liked. Sonnet's breathing rounds are the most regular. Argon writes about 40% more words than the others for the same 5-minute box breathing (about 290 against 200), and its scripts still landed within the length tolerance.
 
-## What the ZEN-19 changes fixed for Sonnet 5.5 and Haiku 5.5
+## What the ZEN-19 changes fixed
 
-- **Tag and JSON retries are gone.** No `setDetails` error in any of the 42 Anthropic runs. In the first run this was the most common Anthropic failure: Haiku's `calm` on both kids' bedtime runs, and Sonnet 5's broken tag JSON. With strict tools, the model can only generate tags from the enum.
-- **Pacing:** no first-draft pacing issue in 42 Anthropic runs (first run: 1 of 14 for each model). This is consistent with the tighter guidance, but it is not proof of it. A 12-conversation probe on the old prompt, run before the change, was also clean on the 4-7-8 and box-breathing briefs.
-- **Haiku's** remaining two misses are the rewrite budget (task 41), not something this card changed.
+- **Tag and JSON retries are gone.** No `setDetails` error in any Anthropic run. In the first run these were the most common Anthropic failure (off-vocabulary tags such as `calm`, broken tag JSON). With strict tools, the model can only generate tags from the enum.
+- **Pacing:** no first-draft pacing issue in Sonnet 5.5's 21 runs (first run: 1 of 14). This is consistent with the tighter guidance, but it is not proof of it. A 12-conversation probe on the old prompt, run before the change, was also clean on the 4-7-8 and box-breathing briefs.
 
 ## Recommendation for `STUDIO_MODEL`
 
-**Keep `STUDIO_MODEL` on Sonnet 5.5.** No other provider in this run does the studio's job better:
+**Keep `STUDIO_MODEL` on Sonnet 5.5. No other provider does better on this suite.**
 
-- **GPT-6.1 Terra** ties on the hard checks. It writes a stock closing line every time, scores slightly lower on the judge and is slower. Its lower price is not a reason to switch, since cost is not the deciding factor.
-- **Gemini 4 Neon** may write slightly better, but the judge cannot show it at this sample size. It fails a pacing check now and then and makes the person wait about four times as long per draft. To pursue it, the next step would be a blind listen of Neon against Sonnet scripts by a person, not another automated run.
-- **Gemini 4 Argon** breaks the tool order half the time, and there is no switch to stop it.
+- Sonnet 5.5 passed every hard check on every run and was the fastest of the four.
+- Its judge score is within noise of the best.
+- Neon scores 0.05 higher on the judge but missed a pacing check and is about four times slower.
+- Argon fails the tool order half the time.
+
+GPT-6.1 Terra is the one alternative of equal quality on the hard checks (21/21), with a judge score close to Sonnet's. It costs about a fifth as much per conversation. If LLM cost ever starts to matter, it is the option to look at, after a prompt fix for its stock closing line and a confirming run. Production cannot run it today: `STUDIO_MODELS` accepts Anthropic models only.
 
 **Spend:** $4.63 for the conversations. $3.61 of that is Vercel credits (Terra $0.19, Argon $0.82, Neon $2.59); $1.02 is Anthropic at list price, Haiku included. The judge runs on BYOK and its cost is not recorded. A 12-conversation probe before the changes and a 5-conversation smoke test cost about $0.56 together.
 
