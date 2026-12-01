@@ -129,7 +129,8 @@ async function judge(model: string, script: string): Promise<{ judge: Judge | nu
       model: createGateway()(model),
       system: JUDGE_PROMPT,
       prompt: script,
-      maxOutputTokens: 300,
+      // Room for a model that thinks by default before its two-line reply.
+      maxOutputTokens: 2000,
       providerOptions: gatewayRouting(model) ? { gateway: gatewayRouting(model)! } : undefined,
     });
     const parsed = parseJudgeReply(result.text);
@@ -174,10 +175,12 @@ async function main() {
     : BRIEFS;
   const samples = positiveInt("samples", 1);
   const concurrency = positiveInt("concurrency", 4);
-  const judgeModel = flag("judge");
-  if (judgeModel) {
+  // Normalized like --models, so `claude-sonnet-5-5` reaches the Gateway as `anthropic/claude-sonnet-5.5`.
+  let judgeModel: string | undefined;
+  const judgeFlag = flag("judge");
+  if (judgeFlag) {
     try {
-      evalSettings(judgeModel);
+      judgeModel = evalSettings(judgeFlag.trim()).modelId;
     } catch (e) {
       fail(e instanceof Error ? e.message : String(e));
     }
