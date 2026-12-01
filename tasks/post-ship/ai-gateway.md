@@ -110,6 +110,13 @@ npx tsx scripts/eval-studio.ts \
   check go to stdout; `results.json`, `report.md` and each final script go to `--out`
   (default `.evals/<timestamp>`, ignored by git).
 
+### First run (2026-12-01)
+
+8 models × 7 briefs × 2 samples, $1.98: [`docs/evals/2026-12-01-first-run.md`](../../docs/evals/2026-12-01-first-run.md).
+Nobody passed every run. Sonnet 5.5 (production) passed 13/14; Haiku 5.5 passed 10/14 at
+about 1/16 the cost, and most of its misses were `setDetails` tag retries. Production
+stays on Sonnet 5.5 until a model passes.
+
 ## Why it matters
 
 There is currently **no visibility into model usage at all**. `/api/generate` calls
