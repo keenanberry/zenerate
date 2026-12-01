@@ -39,6 +39,12 @@ describe("evalSettings", () => {
     expect(settings.systemProviderOptions).toBeUndefined();
   });
 
+  it("has no one-tool-per-step switch for Gemini 4 either (none in the installed SDK)", () => {
+    for (const model of ["google/gemini-4-argon", "google/gemini-4-neon"]) {
+      expect(evalSettings(model).providerOptions).toEqual({});
+    }
+  });
+
   it("keeps an unmeasured Anthropic model on Anthropic with the cache breakpoint, but no thinking or effort", () => {
     const settings = evalSettings("anthropic/claude-opus-5.5");
     expect(settings.studioModel).toBeNull();

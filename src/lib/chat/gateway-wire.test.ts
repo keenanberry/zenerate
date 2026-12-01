@@ -90,6 +90,18 @@ describe("a studio turn through the Gateway", () => {
     expect(body.maxOutputTokens).toBe(8000);
   });
 
+  it("sends every tool as strict, with its strict schema", async () => {
+    const { requests } = await sendTurn("claude-sonnet-5-5");
+    const tools = requests[0].body.tools as {
+      name: string;
+      strict?: boolean;
+      inputSchema: { properties: Record<string, { minLength?: number }> };
+    }[];
+    expect(tools.every((t) => t.strict === true)).toBe(true);
+    const setDetails = tools.find((t) => t.name === "setDetails")!;
+    expect(setDetails.inputSchema.properties.title).not.toHaveProperty("maxLength");
+  });
+
   it("sends no refusal fallback for Sonnet 5", async () => {
     const { requests, steps } = await sendTurn("");
     expect(requests[0].headers.get("ai-language-model-id")).toBe("anthropic/claude-sonnet-5");

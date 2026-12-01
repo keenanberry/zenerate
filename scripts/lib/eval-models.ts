@@ -37,6 +37,13 @@ function asStudioModel(id: string): StudioModel | null {
  *   option that controls it (node_modules/ai/docs/03-ai-sdk-core/
  *   15-tools-and-tool-calling.mdx, under toolCallConcurrency). No other
  *   provider gets a switch: the AI SDK docs installed here name none.
+ *   Google was checked again for ZEN-19: @ai-sdk/gateway's docs name no
+ *   Google option for it, and @ai-sdk/google is not installed, so Gemini
+ *   models still may call setDetails alongside writeScript. The SDK's
+ *   `toolCallConcurrency: 1` is not that switch: it runs calls one at a time
+ *   after the model has already made them all in one step, so it changes
+ *   what the harness does, not what the model does, and production does
+ *   not run with it.
  */
 export function evalSettings(model: string): ReplaySettings {
   const modelId = gatewayModelId(model);
