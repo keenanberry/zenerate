@@ -1,6 +1,8 @@
 # Studio model evals: second run (2026-12-01)
 
-**Run:** 5 models × 7 briefs × 3 samples = 105 conversations through AI Gateway, after ZEN-19's changes (#169): strict studio tools, `setDetails` tags as an enum of the vocabulary, and tighter breath-count pacing guidance. The harness is the same as the [first run's](2026-12-01-first-run.md): the real studio prompt and tools, `makeCover` stubbed, Sonnet 5.5 as judge. Concurrency 10, about 9 minutes.
+**The question:** is another provider better than Sonnet 5.5 at writing studio meditations? Quality decides: hard-check pass rate, failure kinds, judge score and tone, and latency. Cost is shown for information only, because ElevenLabs, not the LLM, drives what a meditation costs.
+
+**Run:** 5 models × 7 briefs × 3 samples = 105 conversations through AI Gateway, after ZEN-19's changes (#169): strict studio tools, `setDetails` tags as an enum of the vocabulary, and tighter breath-count pacing guidance. The harness is the same as the [first run's](2026-12-01-first-run.md): the real studio prompt and tools, `makeCover` stubbed, Sonnet 5.5 as judge. Concurrency 10, about 9 minutes. Haiku 5.5 was in the run before the scope dropped it. Its row is kept below, but it is not analysed further.
 
 ```
 npx tsx scripts/eval-studio.ts \
@@ -8,61 +10,63 @@ npx tsx scripts/eval-studio.ts \
   --samples 3 --judge anthropic/claude-sonnet-5.5 --concurrency 10
 ```
 
-`--judge` needs a model id, so it names the first run's judge (Sonnet 5.5). Every model id resolved on the Gateway; none errored.
+`--judge` needs a model id, so it names the first run's judge. Every model id resolved on the Gateway.
 
-**Spend:** $4.63 for the conversations. $3.61 of that is Vercel credits (Terra $0.19, Argon $0.82, Neon $2.59); $1.02 is Anthropic BYOK at list price. The judge runs on BYOK too and its cost is not recorded. Two small runs came first (12 conversations before the changes, 5 as a smoke test after), about $0.56 together.
+## Answer: no. Sonnet 5.5 stays the best model for the studio
 
-## Result: two models clear the bar
-
-The bar (decided): a model passes only if every hard check passes on every run. The judge is advisory.
-
-| Model | Runs passed (1st → 2nd) | Briefs passed | Cost / conversation | vs Sonnet 5.5 | Judge avg (1st → 2nd) | Mean time | p90 time |
+| Model | Runs passed | Failures | Judge avg (5s / 4s) | Closing line | Mean time | p90 time | Cost / conversation (info) |
 |---|---|---|---|---|---|---|---|
-| **Sonnet 5.5** (production) | 13/14 → **21/21** | 7/7 | $0.0459 (was $0.0535) | 1× | 4.57 → 4.57 | 16.6 s | 30.9 s |
-| Haiku 5.5 | 10/14 → 19/21 | 5/7 | **$0.0028** (was $0.0033) | 0.06× | 4.36 → 4.33 | **15.1 s** | 24.9 s |
-| **GPT-6.1 Terra** (new) | **21/21** | 7/7 | $0.0091 | 0.20× | 4.48 | 19.4 s | 38.8 s |
-| Gemini 4 Argon (new) | 10/21 | 1/7 | $0.0392 | 0.85× | 4.48 | 61.1 s | 124.6 s |
-| Gemini 4 Neon (new) | 20/21 | 6/7 | $0.1236 | 2.7× | 4.62 | 67.5 s | 117.7 s |
+| **Sonnet 5.5** (production) | **21/21** (1st run 13/14) | none | 4.57 (12 / 9) | specific, stock ending | **16.6 s** | **30.9 s** | $0.0459* |
+| GPT-6.1 Terra | **21/21** | none | 4.48 (10 / 11) | one template, every time | 19.4 s | 38.8 s | $0.0091 |
+| Gemini 4 Neon | 20/21 | 1 pacing | **4.62** (13 / 8) | specific, varied, long | 67.5 s | 117.7 s | $0.1236 |
+| Gemini 4 Argon | 10/21 | 11 tool order | 4.48 (10 / 11) | specific, varied, long | 61.1 s | 124.6 s | $0.0392 |
+| Haiku 5.5 (dropped) | 19/21 (1st run 10/14) | 2 extra rewrites | 4.33 | – | 15.1 s | 24.9 s | $0.0028* |
 
-**Cost source:** Anthropic models are token counts at Anthropic list price, because the Gateway reports $0 on BYOK (`usageCost`, marked `*` in the table below). The other three are the cost the Gateway billed. A conversation is one brief: the revision brief has three turns, the others one. Latency is wall-clock seconds per conversation, so the revision brief sets the p90.
+\* Anthropic on BYOK: token counts at list price, because the Gateway reports $0. The others are the Gateway's billed cost. Latency is wall-clock seconds per conversation; the revision brief (three turns) sets the p90.
 
-Terra, Argon and Neon were not in the first run. The nearest earlier comparisons are GPT-5 mini (10/14, $0.0153, 75.2 s) and Gemini 3 Flash (2/14, $0.0163, 19.5 s).
+- **Sonnet 5.5** is the only model with no failures, the fastest of the four, and second on the judge by 0.05.
+- **Terra** matches Sonnet on the hard checks. It loses on tone, scores 0.09 lower on the judge and is 17% slower (26% at p90).
+- **Neon** has the best judge score, by a margin the judge can't really resolve (below). Its one pacing failure and four-times-slower turns rule it out for a chat where someone waits on every draft.
+- **Argon** still breaks the tool flow in half its runs.
 
-## Failure kinds
+## Hard checks and failure kinds
 
-| Model | 1st run | 2nd run |
-|---|---|---|
-| Sonnet 5.5 | 1 pacing issue (4-7-8 draft) | none |
-| Haiku 5.5 | 2 off-vocabulary tag retries (`calm`), 1 pacing issue (4-7-8), 1 extra rewrite | 2 extra rewrites (box breathing, kids' bedtime) |
-| GPT-6.1 Terra | – | none |
-| Gemini 4 Argon | – | 11 × `setDetails` before `writeScript` ("There is no script yet") |
-| Gemini 4 Neon | – | 1 pacing issue (body-scan first draft; the turn's one rewrite fixed it) |
+| Model | Failures (2nd run) |
+|---|---|
+| Sonnet 5.5 | none (1st run: 1 pacing issue in a 4-7-8 draft) |
+| GPT-6.1 Terra | none; one tool per step on every run (`parallelToolCalls: false` held) |
+| Gemini 4 Neon | 1 pacing issue in a body-scan first draft. The turn's one rewrite fixed it, so the person would have waited through a second draft. |
+| Gemini 4 Argon | 11 × `setDetails` before `writeScript` ("There is no script yet") |
 
-Haiku's two misses are the same shape. The first draft ran far short (1.4 and 1.6 minutes against 5), so `writeScript` asked for one rewrite. Haiku then sent the same script again, which was accepted as written, then wrote a third time at the right length. The final scripts are fine, but the turn made 3 writes against a budget of 2. This is the rewrite budget (task 41), which ZEN-19 did not touch.
+Argon calls `setDetails` in the same step as `writeScript`, before the meditation exists. The installed `@ai-sdk/gateway` has no option that forces one tool call per step on Google models, and `@ai-sdk/google` is not installed. So the suite cannot ask for one, and production could not either. This is unchanged from Gemini 3 Flash in the first run. Neon happened not to do it this time, but nothing prevents it.
 
-## What the changes fixed for Sonnet 5.5 and Haiku 5.5
+## Judge score and tone
 
-- **Tag and JSON retries are gone.** There were no `setDetails` errors in any of the 42 Anthropic runs. In the first run this was the most common Anthropic failure (Haiku's `calm` on both kids' bedtime runs; Sonnet 5's broken tag JSON). With strict tools, the model can only generate tags from the enum. Nothing reached the tool's own validation to be rejected.
-- **Pacing:** no first-draft pacing issue in 42 Anthropic runs (the first run had 1 of 14 for each model). This is consistent with the tighter guidance, but it is not proof of it. A 12-conversation probe on the old prompt, run before the change, also had no pacing issues on the 4-7-8 and box-breathing briefs, so the first run's misses were rare to begin with.
-- **Cost and speed:** about the same. Sonnet is 14% cheaper per conversation; Haiku is 15% cheaper and as fast. Strict tools added no measurable latency.
-- **Not fixed:** Haiku's extra rewrite after a short first draft, above.
+The judge rated every script 4 or 5, so the averages differ by fractions of one 21-run sample. The range across models is 4.48 to 4.62. **That gap is too small to tell the models apart on writing quality.** The judge is also Sonnet 5.5, which may favour its own writing. Neon still came out on top, so any such bias didn't decide this run. Its reasons are consistent across models: plain, warm, unhurried language. Where it docks a point, the reason is the same for everyone: repeated breathing cues feel a little mechanical.
 
-## Terra, Argon and Neon against Sonnet 5.5
+The hard checks and the judge miss one difference, and it shows in what the person reads in the chat. The prompt asks for a closing line written for this meditation, "fresh each time … never … a stock question such as 'any tweaks, or ready to make the audio?'":
 
-- **GPT-6.1 Terra** passed every hard check on every run, as Sonnet 5.5 did, at about **one fifth the cost** ($0.0091 against $0.0459). It is a little slower: 19.4 s mean against 16.6 s, and a p90 of 38.8 s against 30.9 s. The judge rated it slightly lower (4.48 against 4.57). It is the cheapest model to clear the bar. It honoured `parallelToolCalls: false`: one tool per step on every run.
-- **Gemini 4 Argon** writes well (judge 4.48) but failed half its runs. It calls `setDetails` in the same step as `writeScript`, before the meditation exists. The installed `@ai-sdk/gateway` has no option that forces one tool call per step on Google models, and `@ai-sdk/google` is not installed, so the suite cannot ask for one. This is unchanged from Gemini 3 Flash in the first run. It is also slow: 61 s mean, and one conversation took 436 s.
-- **Gemini 4 Neon** passed 20/21 with the highest judge score (4.62). It costs 2.7× Sonnet and takes four times as long (67.5 s mean). It does not earn a place on cost or speed.
+- **Sonnet 5.5** writes a specific first half (what is in the meditation, who it is for), then ends 22 of its 27 closings with "…or shall I make the audio?". For example: "It runs about 5 minutes, a cloud ride with cozy breaths and a quiet rocking pause at the end. Would you like anything softer or shorter for your little one, or shall I make the audio?"
+- **Terra** follows one template on all 27 closings, 24 of them word for word: "Your sitting practice runs about 60 minutes. Would you like to change anything, or make the audio?" This is the stock closing the prompt rules out, and the person would see it on every meditation.
+- **Argon and Neon** write specific, varied closings, often longer than the "one short line" the prompt asks for, and use em dashes freely. For example: "I've written a gentle cloud-floating bedtime script that runs about 5 minutes—would you like to change anything to suit your six-year-old, or turn it into audio for tonight?"
+
+In the scripts themselves, Terra adds kind opt-outs for breath holds ("If holding your breath feels unpleasant, breathe naturally instead"), which the judge liked. Sonnet's breathing rounds are the most regular. Argon writes about 40% more words than the others for the same 5-minute box breathing (about 290 against 200), and its scripts still landed within the length tolerance.
+
+## What the ZEN-19 changes fixed for Sonnet 5.5 and Haiku 5.5
+
+- **Tag and JSON retries are gone.** No `setDetails` error in any of the 42 Anthropic runs. In the first run this was the most common Anthropic failure: Haiku's `calm` on both kids' bedtime runs, and Sonnet 5's broken tag JSON. With strict tools, the model can only generate tags from the enum.
+- **Pacing:** no first-draft pacing issue in 42 Anthropic runs (first run: 1 of 14 for each model). This is consistent with the tighter guidance, but it is not proof of it. A 12-conversation probe on the old prompt, run before the change, was also clean on the 4-7-8 and box-breathing briefs.
+- **Haiku's** remaining two misses are the rewrite budget (task 41), not something this card changed.
 
 ## Recommendation for `STUDIO_MODEL`
 
-**Keep `STUDIO_MODEL` on Sonnet 5.5 for now. Make GPT-6.1 Terra the candidate to replace it.**
+**Keep `STUDIO_MODEL` on Sonnet 5.5.** No other provider in this run does the studio's job better:
 
-Terra meets the bar on this run at about 20% of Sonnet's cost per conversation. That is roughly $37 saved per 1,000 conversations, with a slightly slower and slightly lower-judged script. Before it can go to production:
+- **GPT-6.1 Terra** ties on the hard checks. It writes a stock closing line every time, scores slightly lower on the judge and is slower. Its lower price is not a reason to switch, since cost is not the deciding factor.
+- **Gemini 4 Neon** may write slightly better, but the judge cannot show it at this sample size. It fails a pacing check now and then and makes the person wait about four times as long per draft. To pursue it, the next step would be a blind listen of Neon against Sonnet scripts by a person, not another automated run.
+- **Gemini 4 Argon** breaks the tool order half the time, and there is no switch to stop it.
 
-1. **The code has to support it.** `studioModel()` accepts only the three Anthropic models in `STUDIO_MODELS`, so setting `STUDIO_MODEL=openai/gpt-6.1-terra` today falls back to the default with a warning. Production would also need Terra's provider options (`parallelToolCalls: false`, in place of `disableParallelToolUse`), its own handling of the "Make the audio" tool narrowing (`narrowsToolsForAudio`), and cost logging from the Gateway rather than Anthropic list prices. It bills Vercel credits, not the BYOK Anthropic key.
-2. **Confirm it with a second run.** This is one run of 21 conversations; Sonnet 5.5 missed once in its first 14. Re-run Terra beside Sonnet 5.5 with 3 samples once the code supports it, and read a handful of Terra's scripts by ear.
-
-Haiku 5.5 is still the cheapest option by far, at 6% of Sonnet's cost. It now fails only on the rewrite budget after a short first draft. If that rule changed, for example by rejecting an identical second write, a re-run could show whether Haiku clears the bar. That is a separate change from ZEN-19.
+**Spend:** $4.63 for the conversations. $3.61 of that is Vercel credits (Terra $0.19, Argon $0.82, Neon $2.59); $1.02 is Anthropic at list price, Haiku included. The judge runs on BYOK and its cost is not recorded. A 12-conversation probe before the changes and a 5-conversation smoke test cost about $0.56 together.
 
 ---
 
