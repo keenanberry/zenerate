@@ -77,6 +77,39 @@ the operator would trade for cost):
 - **Related narration work, not part of this task:** request stitching and count runs in
   the audio pipeline (#162) and the ElevenLabs v3 exploration (`elevenlabs-v3.md`).
 
+### Running the evals (built 2026-11-30, ZEN-17)
+
+```bash
+npx tsx scripts/eval-studio.ts \
+  --models anthropic/claude-sonnet-5.5,anthropic/claude-haiku-5.5,openai/<model> \
+  [--briefs sleep-countdown,revision] [--samples 3] [--judge <gateway model id>] \
+  [--out .evals/<name>] [--concurrency 4] > report.md
+```
+
+- **Credential:** `AI_GATEWAY_API_KEY` in `.env.local`, or a pulled `VERCEL_OIDC_TOKEN`.
+  Without one it stops before calling anything. Every run costs real money: about seven
+  conversations per model per sample (the revision brief is three turns).
+- **What runs:** each brief as one conversation through the real system prompt and tools
+  (`scripts/lib/studio-replay.ts`, shared with `measure-studio-rewrites.ts`), makeCover
+  stubbed, no audio, no Supabase writes. Briefs, targets and checks are in
+  `scripts/lib/eval-checks.ts`; how each model is called and priced in
+  `scripts/lib/eval-models.ts`. Studio models run with production's
+  `studioProviderOptions`; any other model gets only portable settings (OpenAI:
+  `parallelToolCalls: false`) and `gatewayRouting`.
+- **Hard checks** (a model passes only if every run passes all of them): length within
+  `LENGTH_TOLERANCE` of each turn's target, revisions against their revised target; no
+  `findPacingIssues` in the first draft (count recorded); no malformed markers; turn one
+  calls writeScript > setDetails > makeCover, no turn writes more than twice, no
+  offerAudio unasked; no API or tool errors; a countdown where the brief asks for one.
+- **Cost:** the Gateway's reported cost when above 0; Anthropic on BYOK reports 0, so
+  those are token counts at list price (`usageCost`, marked `*`); anything else is
+  "unknown", never 0. Tokens and seconds are per run.
+- **Judge:** `--judge` scores each final script 1 to 5 for "reads like a calm, natural
+  meditation", in its own column, never part of pass/fail.
+- **Output:** the markdown table, per-model summary and the cheapest model passing every
+  check go to stdout; `results.json`, `report.md` and each final script go to `--out`
+  (default `.evals/<timestamp>`, ignored by git).
+
 ## Why it matters
 
 There is currently **no visibility into model usage at all**. `/api/generate` calls

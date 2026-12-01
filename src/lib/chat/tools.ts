@@ -53,6 +53,22 @@ export function lengthToleranceSeconds(targetSeconds: number): number {
   return Math.max(LENGTH_TOLERANCE.minutes * 60, targetSeconds * LENGTH_TOLERANCE.ratio);
 }
 
+/**
+ * A script's estimated length against a target, judged by LENGTH_TOLERANCE:
+ * what reviewScript asks a rewrite for, and what scripts/eval-studio.ts scores.
+ */
+export function checkLength(script: string, durationMinutes: number) {
+  const estimatedSeconds = estimateDuration(script).totalSeconds;
+  const targetSeconds = durationMinutes * 60;
+  const offBy = estimatedSeconds - targetSeconds;
+  return {
+    estimatedSeconds,
+    targetSeconds,
+    offBy,
+    within: Math.abs(offBy) <= lengthToleranceSeconds(targetSeconds),
+  };
+}
+
 export const writeScriptInput = z.object({
   durationMinutes: z
     .number()
@@ -217,10 +233,8 @@ function reviewScript(script: string, durationMinutes: number, rewriteAsked: boo
   const unknownSounds = parsed.flatMap((s) =>
     s.type === "sound" && !(s.file in SOUND_EFFECTS) ? [s.file] : [],
   );
-  const estimatedSeconds = estimateDuration(script).totalSeconds;
-  const targetSeconds = durationMinutes * 60;
-  const offBy = estimatedSeconds - targetSeconds;
-  const lengthOff = Math.abs(offBy) > lengthToleranceSeconds(targetSeconds);
+  const { estimatedSeconds, targetSeconds, offBy, within } = checkLength(script, durationMinutes);
+  const lengthOff = !within;
   const estimatedMinutes = Math.round(estimatedSeconds / 60);
 
   const issues: string[] = [];

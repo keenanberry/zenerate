@@ -86,6 +86,15 @@ function timedCounts(text: string): number[] {
   return counts;
 }
 
+/**
+ * Every count from 1 to 20 in a stretch of text, in order, as numbers: the
+ * same tokens findPacingIssues reads. scripts/eval-studio.ts uses it to tell
+ * whether a script counts down at all.
+ */
+export function countsIn(text: string): number[] {
+  return [...text.matchAll(COUNT_TOKEN)].map((m) => countValue(m[0]));
+}
+
 export type PacingIssue = {
   /** 1-based line in the script. */
   line: number;

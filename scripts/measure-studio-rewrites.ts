@@ -17,7 +17,8 @@
  * as UI messages and converted the way the route converts it, JSON round trip
  * included, so a continuation (an answered audio card) is replayed exactly as
  * the app sends it. An in-memory stand-in replaces Supabase, so a run writes
- * no chats or meditations.
+ * no chats or meditations. The replay itself lives in scripts/lib/studio-replay.ts,
+ * shared with scripts/eval-studio.ts.
  *
  * Like the route, it goes through AI Gateway, so it needs AI_GATEWAY_API_KEY
  * or VERCEL_OIDC_TOKEN (.env.example), and costs real money: a few cents per
@@ -30,147 +31,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "dotenv";
-import {
-  convertToModelMessages,
-  createIdGenerator,
-  createGateway,
-  isStepCount,
-  streamText,
-  toUIMessageStream,
-  type LanguageModelUsage,
-} from "ai";
-import { STUDIO_SYSTEM_PROMPT } from "../src/lib/ai/prompts";
-import {
-  prepareStudioStep,
-  MAX_STEPS_PER_TURN,
-  studioTools,
-  type StudioToolContext,
-  type StudioUIMessage,
-} from "../src/lib/chat/tools";
-import { narrowsToolsForAudio, studioModel, studioProviderOptions, usageLogLine } from "../src/lib/chat/model";
+import { narrowsToolsForAudio, studioModel, studioProviderOptions } from "../src/lib/chat/model";
+import type { StudioToolContext, StudioUIMessage } from "../src/lib/chat/tools";
+import { fakeSupabase, runTurn as replayTurn, type Step, type Turn } from "./lib/studio-replay";
 
 config({ path: ".env.local", quiet: true });
-
-const generateMessageId = createIdGenerator({ prefix: "msg", size: 16 });
-
-// The route's tools, with makeCover answering as if a cover was made: a run
-// generates no images and writes nothing to Storage, and the model sees the
-// same tool list and the same result shape it sees in production.
-const measuredTools = {
-  ...studioTools,
-  makeCover: {
-    ...studioTools.makeCover,
-    execute: async () => ({ coverUrl: "https://example.invalid/cover.webp", remaining: 2 }),
-  },
-};
-
-function fakeSupabase() {
-  const state: Record<string, Record<string, unknown> | undefined> = {
-    chats: { meditation_id: null },
-    meditations: undefined,
-    meditation_drafts: undefined,
-  };
-  const from = (table: string) => {
-    const chain = {
-      select: () => chain,
-      eq: () => chain,
-      single: async () => ({ data: state[table] ?? null, error: state[table] ? null : { message: "none" } }),
-      maybeSingle: async () => ({ data: state[table] ?? null, error: null }),
-      upsert: async () => ({ error: null }),
-      insert: (values: Record<string, unknown>) => {
-        state.meditations = { ...values, audio_path: null, status: "script_ready" };
-        return { select: () => ({ single: async () => ({ data: { id: "med-1" }, error: null }) }) };
-      },
-      update: (values: Record<string, unknown>) => {
-        state[table] = { ...(state[table] ?? {}), ...values };
-        return { eq: async () => ({ error: null }) };
-      },
-    };
-    return chain;
-  };
-  return { from } as unknown as StudioToolContext["supabase"];
-}
-
-/** What one request to the Gateway carried, without the prompt text. */
-type Wire = {
-  status: number;
-  /** The Gateway model id (the ai-language-model-id header). */
-  model: string | null;
-  /** providerOptions.anthropic: thinking, effort, disableParallelToolUse, fallbacks. */
-  anthropic: unknown;
-  /** The system prompt's cache breakpoint. */
-  systemCache: unknown;
-  toolChoice: unknown;
-  tools: string[];
-  /** Each message as role:part+part, e.g. "assistant:reasoning+tool-call". */
-  messages: string[];
-  error?: string;
-};
-
-type WireBody = {
-  providerOptions?: { anthropic?: unknown };
-  toolChoice?: unknown;
-  tools?: { name?: string; type?: string }[];
-  prompt?: {
-    role: string;
-    content: string | { type: string }[];
-    providerOptions?: { anthropic?: { cacheControl?: unknown } };
-  }[];
-};
-
-function recordingFetch(log: Wire[]): typeof fetch {
-  return async (input, init) => {
-    const response = await fetch(input, init);
-    const body = JSON.parse(String(init?.body ?? "{}")) as WireBody;
-    const headers = new Headers(init?.headers);
-    const prompt = body.prompt ?? [];
-    log.push({
-      status: response.status,
-      model: headers.get("ai-language-model-id"),
-      anthropic: body.providerOptions?.anthropic,
-      systemCache: prompt.find((m) => m.role === "system")?.providerOptions?.anthropic?.cacheControl,
-      toolChoice: body.toolChoice,
-      tools: (body.tools ?? []).map((t) => t.name ?? t.type ?? "?"),
-      messages: prompt
-        .filter((m) => m.role !== "system")
-        .map((m) => `${m.role}:${typeof m.content === "string" ? "text" : m.content.map((c) => c.type).join("+")}`),
-      ...(!response.ok && { error: await response.clone().text() }),
-    });
-    return response;
-  };
-}
-
-type Turn = {
-  prompt: string;
-  continuation: boolean;
-  error: string | null;
-  writes: number;
-  lengths: number[]; // minutes per writeScript
-  target: number | null;
-  tools: string[];
-  details: unknown[];
-  /** setDetails calls the schema rejected (bad tags, missing fields). */
-  toolErrors: string[];
-  droppedMarkers: number;
-  unknownSounds: string[];
-  /** Text of the turn's last step: what the person reads after the tool chips. */
-  closing: string;
-  /** finishReason of each step; "tool-calls" last means the step limit cut the turn. */
-  finish: string[];
-  /** Thinking blocks the API dropped from the history, and why. */
-  inputTransformations: unknown[];
-  warnings: string[];
-  usage: ReturnType<typeof usageLogLine> | null;
-  /** Seconds to the first script character in the canvas, and to the first chat text. */
-  firstCanvas: number | null;
-  firstText: number | null;
-  seconds: number;
-  wire: Wire[];
-  script: string | null;
-};
-
-/** A user prompt, or the audio card answered "started" on the last message. */
-type Step = string | { answer: "started" };
 
 const BIND = (() => {
   const i = process.argv.indexOf("--bind");
@@ -180,34 +45,9 @@ const BIND = (() => {
   return value;
 })();
 
-function answerCard(last: StudioUIMessage): StudioUIMessage {
-  return {
-    ...last,
-    parts: last.parts.map((part) =>
-      part.type === "tool-offerAudio" && part.state === "input-available"
-        ? {
-            ...part,
-            state: "output-available" as const,
-            output: { outcome: "started" as const, voice: "voice-1", ambience: part.input?.ambience ?? "none" },
-          }
-        : part,
-    ),
-  } as StudioUIMessage;
-}
-
+/** One turn with the route's model and settings, as this script always ran it. */
 async function runTurn(history: StudioUIMessage[], step: Step, ctx: StudioToolContext): Promise<Turn> {
   const model = studioModel();
-  const continuation = typeof step !== "string";
-  const last = history.at(-1);
-  if (continuation && (!last || last.role !== "assistant")) throw new Error("nothing to continue");
-  const incoming: StudioUIMessage = continuation
-    ? answerCard(last!)
-    : { id: generateMessageId(), role: "user", parts: [{ type: "text", text: step }] };
-  // As the route: a continuation replaces the stored last message.
-  const messages = continuation ? [...history.slice(0, -1), incoming] : [...history, incoming];
-
-  const wire: Wire[] = [];
-  const gateway = createGateway({ fetch: recordingFetch(wire) });
   const options = studioProviderOptions(model);
   const providerOptions = BIND
     ? {
@@ -218,113 +58,14 @@ async function runTurn(history: StudioUIMessage[], step: Step, ctx: StudioToolCo
         },
       }
     : options;
-
-  const started = Date.now();
-  const since = () => Math.round((Date.now() - started) / 100) / 10;
-  let error: string | null = null;
-  let final: StudioUIMessage[] = messages;
-  let firstCanvas: number | null = null;
-  let firstText: number | null = null;
-  const writeCalls = new Set<string>();
-
-  const result = streamText({
-    model: gateway(model),
-    instructions: {
-      role: "system",
-      content: STUDIO_SYSTEM_PROMPT,
-      providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
-    },
-    messages: await convertToModelMessages(messages, { tools: studioTools, ignoreIncompleteToolCalls: true }),
-    tools: measuredTools,
-    toolsContext: { writeScript: ctx, setDetails: ctx, makeCover: ctx },
-    stopWhen: isStepCount(MAX_STEPS_PER_TURN),
-    prepareStep: (step) => prepareStudioStep(step, { narrowTools: narrowsToolsForAudio(model) }),
-    maxOutputTokens: 8000,
+  const { turn } = await replayTurn(history, step, ctx, {
+    modelId: model,
+    studioModel: model,
     providerOptions,
+    systemProviderOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+    narrowTools: narrowsToolsForAudio(model),
   });
-
-  const stream = toUIMessageStream({
-    stream: result.stream,
-    originalMessages: messages,
-    generateMessageId,
-    // Also called for a tool error the model can retry, so not fatal here;
-    // those are counted from the steps below.
-    onError: (e) => (e instanceof Error ? e.message : String(e)),
-    onEnd: ({ messages: m }) => {
-      final = m;
-    },
-  });
-  const reader = stream.getReader();
-  for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    const chunk = next.value;
-    if (chunk.type === "tool-input-start" && chunk.toolName === "writeScript") writeCalls.add(chunk.toolCallId);
-    // The canvas shows the script once its first characters arrive.
-    if (
-      firstCanvas === null &&
-      chunk.type === "tool-input-delta" &&
-      writeCalls.has(chunk.toolCallId) &&
-      canvasStarted(chunk.toolCallId, chunk.inputTextDelta)
-    ) {
-      firstCanvas = since();
-    }
-    if (firstText === null && chunk.type === "text-delta" && chunk.delta.trim()) firstText = since();
-  }
-
-  // The stored copy is JSON, as in chat_messages.
-  history.splice(0, history.length, ...(JSON.parse(JSON.stringify(final)) as StudioUIMessage[]));
-
-  let steps: Awaited<typeof result.steps> = [];
-  let usage: LanguageModelUsage | null = null;
-  try {
-    steps = await result.steps;
-    usage = await result.totalUsage;
-  } catch (e) {
-    error = e instanceof Error ? e.message : String(e);
-  }
-
-  const calls = steps.flatMap((s) => s.toolCalls);
-  const writeResults = steps.flatMap((s) =>
-    s.toolResults
-      .filter((r) => r.toolName === "writeScript")
-      .map((r) => r.output as { estimatedSeconds: number; targetSeconds: number; droppedMarkers: number; unknownSounds: string[] }),
-  );
-  const writeInputs = calls.filter((c) => c.toolName === "writeScript").map((c) => (c.input as { script: string }).script);
-  const toolErrors = steps.flatMap((s) =>
-    s.content.flatMap((p) => (p.type === "tool-error" ? [`${p.toolName}: ${String(p.error).slice(0, 200)}`] : [])),
-  );
-  return {
-    prompt: typeof step === "string" ? step : "[card answered: started]",
-    continuation,
-    error,
-    writes: writeInputs.length,
-    lengths: writeResults.map((r) => Math.round((r.estimatedSeconds / 60) * 100) / 100),
-    target: writeResults.at(-1) ? writeResults.at(-1)!.targetSeconds / 60 : null,
-    tools: calls.map((c) => c.toolName),
-    details: calls.filter((c) => c.toolName === "setDetails").map((c) => c.input),
-    toolErrors,
-    droppedMarkers: writeResults.reduce((n, r) => n + r.droppedMarkers, 0),
-    unknownSounds: writeResults.flatMap((r) => r.unknownSounds),
-    closing: steps.at(-1)?.text.trim() ?? "",
-    finish: steps.map((s) => s.finishReason),
-    inputTransformations: steps.flatMap(
-      (s) => ((s.providerMetadata?.anthropic as { inputTransformations?: unknown[] } | undefined)?.inputTransformations ?? []),
-    ),
-    warnings: steps.flatMap((s) => (s.warnings ?? []).map((w) => JSON.stringify(w))),
-    usage: usage ? usageLogLine(model, usage, steps) : null,
-    firstCanvas,
-    firstText,
-    seconds: since(),
-    wire,
-    script: writeInputs.at(-1) ?? null,
-  };
-}
-
-// Deltas can split `"script":"` across chunks; keep a little of each call's input.
-const inputSoFar = new Map<string, string>();
-function canvasStarted(id: string, delta: string): boolean {
-  const text = (inputSoFar.get(id) ?? "") + delta;
-  inputSoFar.set(id, text.slice(-40));
-  return /"script"\s*:\s*"./.test(text);
+  return turn;
 }
 
 const SCENARIOS: Step[][] = [
