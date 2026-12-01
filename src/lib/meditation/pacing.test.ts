@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { PACING_EXAMPLES, STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
 import { findPacingIssues, pacingNote } from "./pacing";
 
 const lines = (...l: string[]) => l.join("\n\n");
@@ -264,5 +265,28 @@ describe("findPacingIssues: clean controls", () => {
     expect(findPacingIssues(lines("Breathe out for six.", "*[PAUSE: 3 seconds]*"))).toEqual([]);
     expect(findPacingIssues(lines("Breathe out for six.", "*[PAUSE: 9 seconds]*"))).toEqual([]);
     expect(findPacingIssues(lines("Breathe out for six.", "*[PAUSE: 2 seconds]*"))).toHaveLength(1);
+  });
+});
+
+describe("the prompt's pacing examples", () => {
+  it.each(PACING_EXAMPLES.map((e) => [e.title, e.script]))("%s has no pacing issues", (_, script) => {
+    expect(findPacingIssues(script)).toEqual([]);
+  });
+
+  it("are all in the studio prompt", () => {
+    for (const example of PACING_EXAMPLES) expect(STUDIO_SYSTEM_PROMPT).toContain(example.script);
+  });
+
+  it("flag a later round written as one line, as the prompt warns", () => {
+    const [, box] = PACING_EXAMPLES;
+    const script = lines(box.script, "Again. In for four, hold for four, out for four, hold for four.", "*[PAUSE: 16 seconds]*");
+    expect(findPacingIssues(script).map((i) => i.kind)).toEqual(["phases-on-one-line"]);
+  });
+
+  it("flag a timed phase followed by speech, or by a pause that does not match", () => {
+    const followedBySpeech = lines("Hold for seven.", "Feel the stillness.", "*[PAUSE: 7 seconds]*");
+    expect(findPacingIssues(followedBySpeech).map((i) => i.kind)).toEqual(["count-without-pause"]);
+    const shortPause = lines("And out through your mouth for eight.", "*[PAUSE: 3 seconds]*");
+    expect(findPacingIssues(shortPause).map((i) => i.kind)).toEqual(["count-without-pause"]);
   });
 });

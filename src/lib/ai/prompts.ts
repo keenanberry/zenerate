@@ -12,6 +12,90 @@ const AVAILABLE_SOUNDS = Object.entries(SOUND_EFFECTS)
 // card and the generate route read.
 const AMBIENT_BEDS = AMBIENCE_IDS.filter((id) => id !== "none").join(", ");
 
+/**
+ * The worked examples of counts and paced breathing in the prompt. Each must
+ * pass findPacingIssues clean (src/lib/meditation/pacing.test.ts), so the
+ * prompt never shows a pattern the studio then asks the agent to rewrite.
+ */
+export const PACING_EXAMPLES: { title: string; script: string }[] = [
+  {
+    title: "A countdown to sleep",
+    script: `Let's count down together, from ten to one.
+
+*[PAUSE: 2 seconds]*
+
+Ten.
+
+*[PAUSE: 2 seconds]*
+
+Nine.
+
+*[PAUSE: 2 seconds]*
+
+Eight.
+
+*[PAUSE: 2 seconds]*
+
+(and so on, one number and one PAUSE at a time, down to one)`,
+  },
+  {
+    title: "Box breathing, one round (every round is written the same way)",
+    script: `Breathe in through your nose for a count of four.
+
+*[PAUSE: 4 seconds]*
+
+Hold for four.
+
+*[PAUSE: 4 seconds]*
+
+Breathe out for four.
+
+*[PAUSE: 4 seconds]*
+
+Hold, empty, for four.
+
+*[PAUSE: 4 seconds]*`,
+  },
+  {
+    title: "4-7-8 breathing, explained once, then one round",
+    script: `We'll breathe in for four, hold for seven, and breathe out for eight.
+
+*[PAUSE: 3 seconds]*
+
+Breathe in quietly through your nose for four.
+
+*[PAUSE: 4 seconds]*
+
+Hold for seven.
+
+*[PAUSE: 7 seconds]*
+
+And out through your mouth for eight.
+
+*[PAUSE: 8 seconds]*`,
+  },
+  {
+    title: "A paced breath with the count spoken, only when it should be heard",
+    script: `Breathe out, as I count to four.
+
+One.
+
+*[PAUSE: 1 second]*
+
+Two.
+
+*[PAUSE: 1 second]*
+
+Three.
+
+*[PAUSE: 1 second]*
+
+Four.
+
+*[PAUSE: 1 second]*`,
+  },
+];
+
 // How a script is written: markup, tone, and the duration arithmetic. Shared
 // by the one-shot prompt (scripts/measure-script-duration.ts) and the studio
 // agent, so both write to the same rules.
@@ -38,66 +122,24 @@ phrase. Only a PAUSE line makes silence. So:
 - Every counted beat is its own line, followed by its own PAUSE. Never chain numbers on one
   line with "..." or commas, and never put two counted lines next to each other without a
   PAUSE between them.
-- A count may use short pauses of 1-3 seconds.
-- When you ask for a breath of a given length ("for a count of four", "hold for seven"),
-  the PAUSE after that line matches the count: 4 seconds for a count of four. The listener
-  counts in the silence.
+- A countdown pauses about 2 seconds after each number; a count spoken inside one breath
+  pauses about 1 second after each number.
+- A line that times a breath ("for a count of four", "hold for seven", "out for eight") is
+  followed straight away by a PAUSE of exactly that many seconds: 4 seconds after a count
+  of four, 7 after hold for seven, 8 after out for eight. The listener counts in the
+  silence. Never follow it with more speech first, and never with a shorter or longer pause.
+- One timed phase per line, in every round, not only the first. "In for four, hold for
+  four, out for four" on one line is one phrase with no room to breathe; each phase gets its
+  own line and its own PAUSE.
+- To explain a pattern before practising it, say plainly that you are explaining
+  ("We'll breathe in for four, hold for seven, and out for eight."), then walk through it
+  phase by phase as below. Explain it once, not before every round.
+- After the guided rounds, you may hand the pattern over ("Keep this rhythm on your own.")
+  and follow that line with a SILENCE block.
 - Speak the numbers only when the count should be heard; then each number is its own line
   with a pause of about 1 second after it.
 
-A countdown to sleep:
-
-Let's count down together, from ten to one.
-
-*[PAUSE: 2 seconds]*
-
-Ten.
-
-*[PAUSE: 2 seconds]*
-
-Nine.
-
-*[PAUSE: 2 seconds]*
-
-Eight.
-
-*[PAUSE: 2 seconds]*
-
-(and so on, one number and one PAUSE at a time, down to one)
-
-A paced breath, counted in silence:
-
-Breathe in through your nose.
-
-*[PAUSE: 4 seconds]*
-
-Hold.
-
-*[PAUSE: 4 seconds]*
-
-And out, slowly.
-
-*[PAUSE: 6 seconds]*
-
-A paced breath with the count spoken, only when it should be heard:
-
-Breathe out, as I count to four.
-
-One.
-
-*[PAUSE: 1 second]*
-
-Two.
-
-*[PAUSE: 1 second]*
-
-Three.
-
-*[PAUSE: 1 second]*
-
-Four.
-
-*[PAUSE: 1 second]*
+${PACING_EXAMPLES.map((e) => `${e.title}:\n\n${e.script}`).join("\n\n")}
 
 Hitting the requested duration:
 

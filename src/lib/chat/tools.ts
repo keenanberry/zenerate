@@ -24,6 +24,7 @@ import { storeCover } from "@/lib/cover/store";
 import { COVER_STYLE_RULES, photographMinorWord } from "@/lib/cover/subject";
 import { createClient as createServiceClient } from "@/lib/supabase/service-role";
 import { MAKE_AUDIO_REPLY } from "./replies";
+import { strictInput } from "./strict-schema";
 
 /**
  * What the route hands each server tool. The client is the caller's
@@ -104,7 +105,7 @@ export const setDetailsInput = z.object({
     )
     .describe("2 to 5 tags from the vocabulary."),
   type: z.enum(MEDITATION_TYPES),
-  durationMinutes: z.number().int().min(1).max(90),
+  durationMinutes: z.number().int().min(1).max(90).describe("The target length in minutes."),
 });
 
 export const previewSoundsInput = z.object({
@@ -123,9 +124,11 @@ const AMBIENT_BEDS = AMBIENCE_IDS.filter((id) => id !== "none") as [
 export const offerAudioInput = z.object({
   ambience: z
     .enum(AMBIENT_BEDS)
-    .optional()
+    // Strict tools send every property, so "none" is null. Saved chats from
+    // before strict mode left it out, and validateUIMessages re-reads them.
+    .nullish()
     .describe(
-      "A background bed that suits this meditation, preselected on the card. Leave it out when none clearly fits, and on a re-render unless the person asked for a different background: the card keeps their last choice. The person picks either way.",
+      "A background bed that suits this meditation, preselected on the card. null when none clearly fits, and on a re-render unless the person asked for a different background: the card keeps their last choice. The person picks either way.",
     ),
 });
 
@@ -304,11 +307,19 @@ function reviewScript(script: string, durationMinutes: number, rewriteAsked: boo
   };
 }
 
+/**
+ * Every tool is strict (strictInput): a provider that supports it can only
+ * generate input that fits the schema, so an off-vocabulary tag or broken
+ * JSON never reaches setDetails (ZEN-19; the first eval run lost most
+ * Anthropic runs to those retries). The Zod schemas still validate, and their
+ * errors are what a model without strict mode reads to retry.
+ */
 export const studioTools = {
   writeScript: tool({
     description:
       "Write the whole meditation script into the canvas. Use it for the first draft and for every revision; a revision is a full rewrite. Returns the parsed segment counts, malformed markers, pacing notes on counts and the estimated length against the target.",
-    inputSchema: writeScriptInput,
+    inputSchema: strictInput(writeScriptInput),
+    strict: true,
     contextSchema: studioContextSchema,
     execute: async ({ durationMinutes, script }, { context: ctx, messages }) => {
       const review = reviewScript(script, durationMinutes, rewriteAsked(messages));
@@ -409,7 +420,8 @@ export const studioTools = {
   setDetails: tool({
     description:
       "Set the meditation's title, a one- or two-sentence description, 2 to 5 tags from the vocabulary, its type and its target length in minutes. Call it after the first script, and again only when one of these should change.",
-    inputSchema: setDetailsInput,
+    inputSchema: strictInput(setDetailsInput),
+    strict: true,
     contextSchema: studioContextSchema,
     execute: async ({ title, description, tags, type, durationMinutes }, { context: ctx }) => {
       const meditationId = await linkedMeditationId(ctx);
@@ -451,7 +463,8 @@ export const studioTools = {
   // Ownership is proved through the owner's own client first.
   makeCover: tool({
     description: `Make a new cover picture for the meditation from a subject you write. Call it once after the first script and its details, and again only when the person asks for a different cover. Each call replaces the cover; at most ${COVER_CAP} per meditation. Returns how many are left.`,
-    inputSchema: makeCoverInput,
+    inputSchema: strictInput(makeCoverInput),
+    strict: true,
     contextSchema: studioContextSchema,
     execute: async ({ subject, style }, { context: ctx }) => {
       // Before anything is reserved: a photograph shows only adults.
@@ -520,7 +533,8 @@ export const studioTools = {
   previewSounds: tool({
     description:
       "Show a card with a play button for each named sound, so the person can hear them. Use it when they ask what the sounds are or sound like, or seem unsure which to pick. Not after every script.",
-    inputSchema: previewSoundsInput,
+    inputSchema: strictInput(previewSoundsInput),
+    strict: true,
     execute: async ({ sounds }) => ({
       sounds: [...new Set(sounds)].map(soundPreview),
     }),
@@ -531,7 +545,8 @@ export const studioTools = {
   offerAudio: tool({
     description:
       "Show the card where the person picks a voice and an ambient background, and makes the audio. Call it once the script is settled. It never starts audio by itself.",
-    inputSchema: offerAudioInput,
+    inputSchema: strictInput(offerAudioInput),
+    strict: true,
     // What the card reports back when the owner acts on it. Task 31 owns the
     // card and may widen this; keep it small, since the model reads it.
     outputSchema: z.object({

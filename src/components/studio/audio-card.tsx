@@ -157,7 +157,7 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
   const startedVoice = started?.voice;
   const startedAmbience = started?.ambience;
   // The agent's preselection, when it made one.
-  const suggestedAmbience = part.input?.ambience;
+  const suggestedAmbience = part.input?.ambience ?? undefined;
 
   if (dismissed) {
     return (

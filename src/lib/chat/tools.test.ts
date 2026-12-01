@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import type { ModelMessage } from "ai";
+import { asSchema, type ModelMessage } from "ai";
 import { z } from "zod";
 import { COVER_STYLE_RULES } from "@/lib/cover/subject";
+import { TAGS } from "@/lib/meditation/tags";
 // makeCover's collaborators: the image model, the store and the service
 // role's reserve/release. Every other tool touches none of them.
 const cover = vi.hoisted(() => ({
@@ -36,6 +37,17 @@ import {
   writeScriptInput,
   type StudioToolContext,
 } from "./tools";
+
+/** The JSON Schema a tool sends the model. */
+function wire(tool: { inputSchema: unknown }) {
+  return asSchema(tool.inputSchema as Parameters<typeof asSchema>[0]).jsonSchema;
+}
+
+/** How the SDK checks a tool call's input before execute. */
+async function validate(tool: { inputSchema: unknown }, value: unknown) {
+  const schema = asSchema(tool.inputSchema as Parameters<typeof asSchema>[0]);
+  return schema.validate!(value);
+}
 
 type Row = Record<string, unknown>;
 type Write = { table: string; op: "insert" | "update" | "upsert"; values: Row };
@@ -438,8 +450,30 @@ describe("setDetails", () => {
     expect(schema.properties.tags.items.enum).toContain("breathwork");
   });
 
-  it("is the schema the tool exposes", () => {
-    expect(studioTools.setDetails.inputSchema).toBe(setDetailsInput);
+  it("is the schema the tool validates with, and the tool is strict", async () => {
+    expect(studioTools.setDetails.strict).toBe(true);
+    const valid = await validate(studioTools.setDetails, details);
+    expect(valid).toEqual({ success: true, value: details });
+  });
+
+  it("offers the model exactly the tag vocabulary as an enum", async () => {
+    const schema = (await wire(studioTools.setDetails)) as {
+      properties: { tags: { type: string; items: { type: string; enum: string[] } } };
+    };
+    expect(schema.properties.tags.type).toBe("array");
+    expect(schema.properties.tags.items).toEqual({ type: "string", enum: [...TAGS] });
+  });
+
+  it("rejects calm, or any other tag outside the vocabulary, with a message naming the vocabulary", async () => {
+    for (const tag of ["calm", "relaxation", "Sleep", ""]) {
+      const result = await validate(studioTools.setDetails, { ...details, tags: ["sleep", tag] });
+      expect(result.success, tag).toBe(false);
+      // What the model reads to retry: the field and the allowed values.
+      const message = result.success ? "" : String(result.error);
+      expect(message).toContain("tags");
+      expect(message).toContain("bedtime");
+    }
+    expect(setDetailsInput.safeParse({ ...details, tags: "sleep,calm" }).success).toBe(false);
   });
 
   it("writes title, description, tags and settings, and names the chat", async () => {
@@ -541,7 +575,7 @@ describe("makeCover", () => {
   });
 
   it("takes a subject of 3 to 300 characters", () => {
-    expect(studioTools.makeCover.inputSchema).toBe(makeCoverInput);
+    expect(studioTools.makeCover.strict).toBe(true);
     expect(makeCoverInput.safeParse({ subject: "ok" }).success).toBe(false);
     expect(makeCoverInput.safeParse({ subject: "a".repeat(301) }).success).toBe(false);
     expect(makeCoverInput.safeParse(subject).success).toBe(true);
@@ -669,6 +703,8 @@ describe("offerAudio", () => {
   });
 
   it("takes an optional ambient bed to preselect, never None or an unknown one", () => {
+    // A strict call sends null for "no bed"; a saved chat from before strict mode omits it.
+    expect(offerAudioInput.safeParse({ ambience: null }).success).toBe(true);
     expect(offerAudioInput.safeParse({}).success).toBe(true);
     expect(offerAudioInput.safeParse({ ambience: "rain" }).success).toBe(true);
     expect(offerAudioInput.safeParse({ ambience: "none" }).success).toBe(false);
@@ -753,5 +789,74 @@ describe("prepareStudioStep", () => {
     expect(prepareStudioStep({ stepNumber: 0, messages: continued })).toBeUndefined();
     const other: ModelMessage[] = [{ role: "user", content: "Make the audio, but softer first" }];
     expect(prepareStudioStep({ stepNumber: 0, messages: other })).toBeUndefined();
+  });
+});
+
+describe("strict tools", () => {
+  const UNSUPPORTED = ["minLength", "maxLength", "minimum", "maximum", "multipleOf", "maxItems", "exclusiveMinimum", "exclusiveMaximum"];
+
+  /** Every place in a schema strict tool calling would refuse. */
+  function strictProblems(node: unknown, at = "$"): string[] {
+    if (Array.isArray(node)) return node.flatMap((n, i) => strictProblems(n, `${at}[${i}]`));
+    if (node === null || typeof node !== "object") return [];
+    const obj = node as Record<string, unknown>;
+    const problems = Object.keys(obj)
+      .filter((k) => UNSUPPORTED.includes(k))
+      .map((k) => `${at}.${k}`);
+    if (typeof obj.minItems === "number" && obj.minItems > 1) problems.push(`${at}.minItems`);
+    if (obj.type === "object") {
+      if (obj.additionalProperties !== false) problems.push(`${at} open`);
+      const keys = Object.keys((obj.properties as object) ?? {});
+      const required = (obj.required as string[] | undefined) ?? [];
+      for (const key of keys) if (!required.includes(key)) problems.push(`${at}.${key} optional`);
+    }
+    for (const [key, value] of Object.entries(obj)) problems.push(...strictProblems(value, `${at}.${key}`));
+    return problems;
+  }
+
+  it.each(Object.keys(studioTools))("%s is strict, with a schema strict mode accepts", async (name) => {
+    const tool = studioTools[name as keyof typeof studioTools];
+    expect(tool.strict).toBe(true);
+    expect(strictProblems(await wire(tool))).toEqual([]);
+  });
+
+  it("still enforces the bounds the wire schema can only describe", async () => {
+    const long = await validate(studioTools.setDetails, {
+      title: "t".repeat(81),
+      description: "d",
+      tags: ["sleep", "bedtime"],
+      type: "guided",
+      durationMinutes: 10,
+    });
+    expect(long.success).toBe(false);
+    const oneTag = await validate(studioTools.setDetails, {
+      title: "t",
+      description: "d",
+      tags: ["sleep"],
+      type: "guided",
+      durationMinutes: 10,
+    });
+    expect(oneTag.success).toBe(false);
+    const tooLong = await validate(studioTools.writeScript, { durationMinutes: 91, script: "Breathe." });
+    expect(tooLong.success).toBe(false);
+    const tinySubject = await validate(studioTools.makeCover, { subject: "ok", style: "photograph" });
+    expect(tinySubject.success).toBe(false);
+  });
+
+  it("says the dropped bounds in the descriptions", async () => {
+    const schema = (await wire(studioTools.setDetails)) as {
+      properties: { title: { description: string }; tags: { description: string; minItems: number } };
+    };
+    expect(schema.properties.title.description).toContain("at most 80 characters");
+    expect(schema.properties.tags.description).toContain("at least 2 items, at most 5 items");
+    expect(schema.properties.tags.minItems).toBe(1);
+  });
+
+  it("asks offerAudio for a bed or null, and makeCover for a style", async () => {
+    const audio = (await wire(studioTools.offerAudio)) as { required: string[]; properties: { ambience: { anyOf: unknown[] } } };
+    expect(audio.required).toEqual(["ambience"]);
+    expect(audio.properties.ambience.anyOf).toContainEqual({ type: "null" });
+    const cover = (await wire(studioTools.makeCover)) as { required: string[] };
+    expect(cover.required).toEqual(["subject", "style"]);
   });
 });
