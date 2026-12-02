@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy Policy</h1>
-      <p className="text-muted-foreground">Last updated: November 21, 2026</p>
+      <p className="text-muted-foreground">Last updated: December 2, 2026</p>
 
       <p>
         Zenerate is operated by Keenan Berry, an individual based in Missouri,
@@ -158,10 +158,11 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Vercel</strong>: hosts the website and runs the audio
-          processing, and its AI Gateway passes cover descriptions to the
-          image model. Receives technical data with every request, your script
-          while audio is being produced, and the agent&rsquo;s description of
-          each cover picture. (
+          processing, and its AI Gateway carries your conversation with the
+          agent to Anthropic and cover descriptions to the image model.
+          Receives technical data with every request, your conversation with
+          the agent each time it replies, your script while audio is being
+          produced, and the agent&rsquo;s description of each cover picture. (
           <a href="https://vercel.com/legal/privacy-policy">
             Vercel privacy policy
           </a>
@@ -169,8 +170,9 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Anthropic</strong>: the AI model behind the meditation
-          agent. Receives your conversation with the agent, including the
-          scripts it has written, each time it generates a reply. (
+          agent, reached through Vercel&rsquo;s AI Gateway. Receives your
+          conversation with the agent, including the scripts it has written,
+          each time it generates a reply. (
           <a href="https://www.anthropic.com/legal/privacy">
             Anthropic privacy policy
           </a>
@@ -236,8 +238,8 @@ export default function PrivacyPage() {
         Only you can see your conversations, even when the meditation one
         made is public. The request you start a conversation with stays in
         the conversation; it is not published with the meditation. Each
-        conversation is sent to Anthropic to generate the agent&rsquo;s
-        replies, as described above.
+        conversation is sent to Anthropic, through Vercel&rsquo;s AI Gateway,
+        to generate the agent&rsquo;s replies, as described above.
       </p>
       <p>
         A conversation is kept until you delete it or your account. You can
