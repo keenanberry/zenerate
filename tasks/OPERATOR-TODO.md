@@ -4,7 +4,32 @@ Everything left before signups open that only the operator can do: a phone, a da
 account, or a judgment call. Agents keep this file current. When you finish an item, tick it
 and add the date, or tell an agent and it will. Each item names the task file with the detail.
 
-Last updated: 2026-11-30. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
+Last updated: 2026-12-02. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
+
+## Before signups open
+
+The launch-gate audit of 2026-12-02 checked every open item below; what it could check from
+outside is ticked with its evidence, and these four are all that is left. In this order:
+
+1. **Read and merge the `/privacy` fix.** Since the Gateway PR (#166, 2026-11-30) every
+   studio conversation passes through Vercel's AI Gateway on its way to Anthropic, and
+   `/privacy` (dated November 21) still says the Gateway carries only cover descriptions.
+   An agent writes the change (room ZEN-20, follow-up T6); you read the copy and merge.
+2. **One studio chat in production**, on the phone: start a meditation and let the agent
+   write the script. Then Vercel → AI Gateway → Logs: the request shows provider
+   `anthropic` and BYOK. Nobody has watched a production chat since #166, and the CLI
+   cannot show it (Hobby keeps runtime logs for 30 minutes). BYOK itself is confirmed:
+   a Gateway call with this project's token ran on `credentialType: "byok"` at cost 0.
+3. **Supabase → Organization → Usage:** write the storage and egress figures here, on the
+   day (section 8). The cycle reset on 30 Nov, so this is the first clean baseline, and
+   it also covers the week-after look at cover egress (section 5).
+4. **Supabase → Auth → enable signups.** Authentication → Sign In / Providers → turn on
+   "Allow new users to sign up", then Save. Check from any terminal:
+   `curl -s https://xnvqjqobegcpkigkmoct.supabase.co/auth/v1/settings -H "apikey: <publishable key>"`
+   now shows `"disable_signup": false` (it was `true` on 2026-12-02).
+
+Nothing else in this file blocks signups. The other open items are phone polish (section
+4), Sentry's first real report, informational dashboard looks, and section 9.
 
 ## 1. Protect the spend (do first)
 
@@ -114,10 +139,16 @@ mails a link where the new `/login` asks for a code. Until Google is on, the but
 Merging the ZEN-16 pull request moves every studio chat turn onto the Gateway at once, with
 no fallback to the direct Anthropic key. Do these **before it merges**:
 
-- [ ] Vercel → AI Gateway → BYOK: add the Anthropic key, so Claude calls bill to it and not
+- [x] 2026-12-02 (audit): BYOK is on. A one-token Gateway call to `anthropic/claude-haiku-5.5`
+      with this project's OIDC token returned `providerAttempts[0].credentialType: "byok"`
+      and `cost: "0"`; production has no `AI_GATEWAY_API_KEY`, so it uses the same team's
+      OIDC token. The original item: Vercel → AI Gateway → BYOK: add the Anthropic key, so Claude calls bill to it and not
       to Gateway credits (the free tier's $5 a month would not last a day of chats, and may
       not include these models).
-- [ ] With the key in place, one live check, or ask the room's lead to run it:
+- [x] 2026-12-02 (superseded): the second eval run (2026-12-01, `docs/evals/2026-12-01-second-run.md`)
+      ran Sonnet 5.5 through the Gateway with production's provider options, 21/21 with no
+      API or tool errors. A production chat is still unwatched: step 2 of "Before signups
+      open". The original item: with the key in place, one live check, or ask the room's lead to run it:
       `STUDIO_MODEL=claude-sonnet-5-5 npx tsx scripts/measure-studio-rewrites.ts gw 1 9` with
       `AI_GATEWAY_API_KEY` set (production's model, and scenario 9 is the grief brief that
       exercises Sonnet 5.5's refusal fallback). Every turn should finish without an error,
@@ -324,8 +355,12 @@ generates yet, so nothing changes visibly
       DevTools console with the publishable key against
       `https://<project>.supabase.co/rest/v1/`: `GET /meditations?select=id,cover_path&limit=1`
       returns 200, and `GET /meditations?select=cover_generations&limit=1` returns 42501.
-- [ ] Supabase → Storage: `meditation-covers` exists, public, 2 MB limit, WebP, JPEG and
-      PNG, with no policies on it (only the service role writes covers).
+- [x] 2026-12-02 (audit, from outside, not the dashboard): signed out, a cover's public URL
+      returns 200 `image/webp` and listing the bucket returns `[]`. The 2 MB limit, the
+      three types and the absence of policies are in the migration that applied
+      (`20261121010000`, lines 58–69). The original item: Supabase → Storage:
+      `meditation-covers` exists, public, 2 MB limit, WebP, JPEG and PNG, with no policies
+      on it (only the service role writes covers).
 - [x] 2026-11-30 (superseded): ~~Once covers exist: Vercel → Usage → Image Optimization.~~ Superseded by PR 2:
       covers are no longer optimized by Vercel (the Hobby quota would run out within a
       few hundred covers). Each is stored as a 1024px WebP and a 256px thumbnail and
@@ -342,7 +377,10 @@ deployment's own OIDC token: no env var to set.
 - [x] 2026-11-30 (Supabase check green on the merge commit; `/api/chat` answered 401, not 500): Right after the merge: Supabase → Database → Migrations shows
       `20261121020000_cover_generation_rpc` as applied. If it has not, every `makeCover`
       fails (the designed cover stays and the agent says so) but nothing else breaks.
-- [ ] Right after the merge, in the site's DevTools console with the publishable key, signed
+- [x] 2026-12-02 (audit): signed out, the call returns 42501 "permission denied for function
+      reserve_cover_generation". Signed in is the same revoke (`from public, anon,
+      authenticated`, migration `20261121020000`, line 44), so it was not repeated.
+      The original item: right after the merge, in the site's DevTools console with the publishable key, signed
       out and then signed in: `POST /rest/v1/rpc/reserve_cover_generation` with
       `{"p_meditation":"<any meditation id>"}` returns 42501 both times, and that
       meditation's cover count does not change.
@@ -351,7 +389,9 @@ deployment's own OIDC token: no env var to set.
       within about 10 seconds, and after the audio the meditation's page and Library row
       show it. Then ask for a different cover ("make the cover a misty pine forest"): it
       changes. A fourth request is refused in a sentence.
-- [ ] If covers never appear in production (every new meditation keeps its designed cover,
+- [x] 2026-12-02 (not needed): covers appeared in production on 2026-11-30, and 19 of 19
+      public meditations have one. Kept for when they stop:
+      if covers never appear in production (every new meditation keeps its designed cover,
       and the agent says the cover could not be made): Vercel → Logs, filter `[cover]`. A
       `GatewayAuthenticationError` means the function gets no Gateway auth: enable OIDC
       Federation for the project (Settings → Security), or set `AI_GATEWAY_API_KEY` in
@@ -444,7 +484,8 @@ account (`/terms`, "Be decent") if it comes back.
       returns nothing (local Storage did; production's may be a newer version). With the
       project URL and the anon key from Supabase → Settings → API:
       `curl -s -X POST "$URL/storage/v1/object/list/avatars" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" -H "Content-Type: application/json" -d '{"prefix":""}'`
-      prints `[]`.
+      prints `[]`. 2026-12-02 (audit): it prints `[]`; the bucket's settings and policies
+      are still a dashboard look, and do not block signups.
 
 ## 6. Backups
 
@@ -518,11 +559,14 @@ account (`/terms`, "Be decent") if it comes back.
 - [x] 2026-11-06: Supabase → Authentication → Rate Limits: raise **emails per hour** from 25 to about
       100. Every email sign-in now sends a code (57), so 25 an hour runs out on a busy day.
       Check Resend's plan limits too: the free plan allows 100 a day and 3,000 a month.
-- [ ] Vercel → AI Gateway: move to paid credits before signups open (cover art PR 2). The
+- [x] 2026-12-02 (audit): the Gateway's `/v1/credits` shows a balance of $17.26 with $7.76
+      used, $25 in all, more than the free tier's $5, so credits were bought. That
+      balance is now the only bound on cover spend (see the caps note in the audit PR).
+      The original item: Vercel → AI Gateway: move to paid credits before signups open (cover art PR 2). The
       free tier allows 5 image requests a minute and $5 a month, so a burst of new
       meditations drops covers: each gets the designed cover, and the agent retries once
       on that chat's next message.
-- [ ] Supabase → Auth → enable signups.
+- [ ] Supabase → Auth → enable signups. (2026-12-02: still off, `"disable_signup": true`.)
 
 ## 9. After signups open
 
