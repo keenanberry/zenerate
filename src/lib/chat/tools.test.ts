@@ -643,7 +643,9 @@ describe("makeCover", () => {
     cover.reserved = 1;
     const result = await run("makeCover", subject, context(owned().client));
 
-    expect(cover.rpcs).toEqual([{ name: "reserve_cover_generation", args: { p_meditation: "med-1" } }]);
+    expect(cover.rpcs).toEqual([
+      { name: "reserve_cover_generation", args: { p_meditation: "med-1", p_daily_cap: 10 } },
+    ]);
     expect(cover.generate).toHaveBeenCalledWith(subject.subject, "photograph");
     expect(cover.store).toHaveBeenCalledWith("med-1", { bytes: new Uint8Array([1]), mediaType: "image/png" });
     expect(result).toEqual({ coverUrl: "https://x/med-1/a.webp", remaining: 2 });
@@ -658,6 +660,37 @@ describe("makeCover", () => {
     cover.reserved = null;
     await expect(run("makeCover", subject, context(owned().client))).rejects.toThrow(/had its 3 covers/);
     expect(cover.generate).not.toHaveBeenCalled();
+  });
+
+  it("refuses at the daily cap in a sentence of its own, without generating or releasing", async () => {
+    cover.reserveError = { message: "daily_cover_cap_reached" };
+    const refusal = await run("makeCover", subject, context(owned().client)).catch((e: Error) => e);
+    expect((refusal as Error).message).toMatch(/made today's covers.*keeps the cover it has for now.*one plain sentence/);
+    // Not the per-meditation refusal, and not a failure.
+    expect((refusal as Error).message).not.toMatch(/had its 3 covers|could not be made/);
+    expect(cover.rpcs.map((r) => r.name)).toEqual(["reserve_cover_generation"]);
+    expect(cover.generate).not.toHaveBeenCalled();
+  });
+
+  it("passes PER_USER_DAILY_COVER_LIMIT as the daily cap", async () => {
+    process.env.PER_USER_DAILY_COVER_LIMIT = "4";
+    try {
+      await run("makeCover", subject, context(owned().client));
+    } finally {
+      delete process.env.PER_USER_DAILY_COVER_LIMIT;
+    }
+    expect(cover.rpcs[0].args).toEqual({ p_meditation: "med-1", p_daily_cap: 4 });
+  });
+
+  it("gives a QUOTA_EXEMPT_USER_IDS account a daily cap the RPC never reaches", async () => {
+    const userId = context(owned().client).userId;
+    process.env.QUOTA_EXEMPT_USER_IDS = `someone, ${userId}`;
+    try {
+      await run("makeCover", subject, context(owned().client));
+    } finally {
+      delete process.env.QUOTA_EXEMPT_USER_IDS;
+    }
+    expect(cover.rpcs[0].args).toEqual({ p_meditation: "med-1", p_daily_cap: 2147483647 });
   });
 
   it("gives the generation back when the image model fails", async () => {
