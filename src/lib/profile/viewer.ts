@@ -6,7 +6,9 @@ import { createClient } from "@/lib/supabase/server";
  * The signed-in user for this request, or null. Wrapped in React's `cache`,
  * so the `(app)` layout, a page and the reads it makes share one
  * `auth.getUser()` per server render rather than each asking Supabase Auth.
- * Server components only: outside a render, `cache` does not memoize.
+ * Outside a render (a server action, a route handler) `cache` does not
+ * memoize, so the read helpers in the `actions.ts` files that use it still
+ * ask Supabase Auth themselves there, exactly as before.
  */
 export const getSessionUser = cache(async (): Promise<User | null> => {
   const supabase = await createClient();

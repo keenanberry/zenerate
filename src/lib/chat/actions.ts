@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getMeditation } from "@/lib/meditation/actions";
+import { getSessionUser } from "@/lib/profile/viewer";
 import type { Chat, MeditationWithMeta } from "@/lib/meditation/types";
 import { loadChat, loadMessages } from "./store";
 import type { StudioUIMessage } from "./tools";
@@ -35,9 +36,8 @@ export async function getChat(id: string): Promise<{
   meditation: MeditationWithMeta | null;
 } | null> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // The request's user, shared with the layout in a render.
+  const user = await getSessionUser();
   if (!user) return null;
 
   const chat = await loadChat(supabase, id);

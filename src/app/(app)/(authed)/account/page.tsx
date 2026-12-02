@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/profile/viewer";
 import { PROFILE_COLUMNS, type Profile } from "@/lib/profile/profile";
 import { ProfileForm } from "@/components/profile-form";
 import { ThemeChoice } from "@/components/theme-choice";
@@ -20,10 +21,9 @@ export const metadata = {
  * The (authed) layout has already sent signed-out visitors to /login.
  */
 export default async function AccountPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // The (authed) layout's user, through React's cache: no second call to
+  // Supabase Auth. The client is created beside it.
+  const [user, supabase] = await Promise.all([getSessionUser(), createClient()]);
   if (!user) redirect("/login");
 
   // The same read GET /api/profile makes, on the same RLS-scoped client, so

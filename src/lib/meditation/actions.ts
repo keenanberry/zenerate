@@ -19,6 +19,7 @@ import { withCoverUrl } from "@/lib/cover/url";
 import { deleteOwnMeditation } from "./delete";
 import { getBookmarkedIds } from "./bookmarks";
 import { canBookmark } from "./bookmark-state";
+import { getSessionUser } from "@/lib/profile/viewer";
 import type {
   Meditation,
   MeditationStatus,
@@ -208,9 +209,8 @@ export async function deleteMeditation(id: string) {
 
 export async function getMeditation(id: string) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // The request's user, shared with the layout and the page in a render.
+  const user = await getSessionUser();
 
   // generation_meta for the player's waveform. Typed as a plain string: the
   // client's select parser gives up on a union of two long column lists.
@@ -232,44 +232,49 @@ export async function getMeditation(id: string) {
     meditation.prompt = null;
   }
 
-  if (user) {
-    const { data: fav } = await supabase
-      .from("favorites")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("meditation_id", id)
-      .maybeSingle();
-    meditation.is_favorited = !!fav;
-    await markBookmarks(supabase, user.id, [meditation]);
-  }
-
-  // The page's player draws the waveform from these peaks and streams the
-  // audio on play (task 60). Signed out, generation_meta is not readable and
-  // the peaks are looked up with the signed URL.
-  return withCoverUrl(await hydrateAudioUrl(meditation, { waveform: true }));
+  // The favorite, the bookmark and the signed audio each need only the row,
+  // so they are read together rather than one after another.
+  const [isFavorited, , hydrated] = await Promise.all([
+    user
+      ? supabase
+          .from("favorites")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("meditation_id", id)
+          .maybeSingle()
+          .then(({ data: fav }) => !!fav)
+      : undefined,
+    user ? markBookmarks(supabase, user.id, [meditation]) : undefined,
+    // The page's player draws the waveform from these peaks and streams the
+    // audio on play (task 60). Signed out, generation_meta is not readable and
+    // the peaks are looked up with the signed URL.
+    hydrateAudioUrl(meditation, { waveform: true }),
+  ]);
+  // hydrateAudioUrl copies the row, possibly before the reads beside it
+  // finished: set their results on the copy.
+  if (user) hydrated.is_favorited = isFavorited;
+  if ("is_bookmarked" in meditation) hydrated.is_bookmarked = meditation.is_bookmarked;
+  return withCoverUrl(hydrated);
 }
 
 export async function getUserMeditations() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return [];
 
-  const { data, error } = await supabase
-    .from("meditations")
-    .select(ROW_COLUMNS)
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
+  // Neither read needs the other: ask for both at once.
+  const [{ data, error }, { data: favs }] = await Promise.all([
+    supabase
+      .from("meditations")
+      .select(ROW_COLUMNS)
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false }),
+    supabase.from("favorites").select("meditation_id").eq("user_id", user.id),
+  ]);
 
   if (error) throw new Error(error.message);
 
   const meditations = (data ?? []) as MeditationWithMeta[];
-
-  const { data: favs } = await supabase
-    .from("favorites")
-    .select("meditation_id")
-    .eq("user_id", user.id);
 
   const favSet = new Set((favs ?? []).map((f) => f.meditation_id));
   meditations.forEach((m) => {
@@ -615,9 +620,7 @@ export async function toggleFavorite(meditationId: string) {
 
 export async function getFavoriteMeditations() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return [];
 
   const { data: favs, error: favError } = await supabase
@@ -696,9 +699,7 @@ export async function deleteCollection(id: string) {
 
 export async function getUserCollections() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getSessionUser();
   if (!user) return [];
 
   // One query: each collection with its items' meditations, for the count and
@@ -731,20 +732,21 @@ export async function getUserCollections() {
 export async function getCollectionWithItems(id: string) {
   const supabase = await createClient();
 
-  const { data: collection, error: colError } = await supabase
-    .from("collections")
-    .select("*")
-    .eq("id", id)
-    .single();
+  // Both reads at once. RLS scopes each, and a collection the caller cannot
+  // read still fails on its own error first, as before.
+  const [
+    { data: collection, error: colError },
+    { data: items, error: itemsError },
+  ] = await Promise.all([
+    supabase.from("collections").select("*").eq("id", id).single(),
+    supabase
+      .from("collection_items")
+      .select(`*, meditation:meditations(${ROW_COLUMNS})`)
+      .eq("collection_id", id)
+      .order("position", { ascending: true }),
+  ]);
 
   if (colError) throw new Error(colError.message);
-
-  const { data: items, error: itemsError } = await supabase
-    .from("collection_items")
-    .select(`*, meditation:meditations(${ROW_COLUMNS})`)
-    .eq("collection_id", id)
-    .order("position", { ascending: true });
-
   if (itemsError) throw new Error(itemsError.message);
 
   const meditations = (items ?? [])
