@@ -17,9 +17,13 @@ import { meditationMetadata, siteUrl } from "@/lib/seo/metadata";
 import { getMeditationChatId } from "@/lib/chat/actions";
 import { metaLine } from "@/lib/meditation/meta";
 import { reportHref } from "@/lib/meditation/report";
-import { MeditationVersions } from "@/components/meditation-versions";
+import {
+  MeditationVersions,
+  preloadMeditationVersions,
+} from "@/components/meditation-versions";
 import { MeditationRatings } from "@/components/meditation-ratings";
 import { getOwnRating, getRatingStats } from "@/lib/meditation/ratings";
+import { getSessionUser } from "@/lib/profile/viewer";
 
 // One read per request, shared by generateMetadata and the page. React's
 // cache is scoped to this request's render and keeps nothing between viewers;
@@ -55,24 +59,12 @@ export default async function MeditationDetailPage({
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // The request's user: the layout already asked Supabase Auth, and
+  // loadMeditation shares that answer through React's cache.
+  const user = await getSessionUser();
   // Signed out, the row carries no user_id (anon cannot read it), so both
   // sides would be undefined: test for a user first.
   const isOwner = !!user && user.id === meditation.user_id;
-
-  const quota =
-    user && isOwner
-      ? await getQuotaUsage(user.id, supabase)
-      : { used: 0, limit: 0, remaining: 0, resetsAt: new Date().toISOString() };
-
-  const freeRetry =
-    user && isOwner && meditation.status === "failed"
-      ? await isFreeRetryAvailable(meditation.id, user.id, supabase)
-      : { available: false, eventId: null };
-
-  const chatId = isOwner ? await getMeditationChatId(meditation.id) : null;
   const hasAudio = meditation.status === "completed" && !!meditation.audio_url;
 
   // Ratings (card ZEN-6): a public, finished meditation shows its average to
@@ -80,7 +72,21 @@ export default async function MeditationDetailPage({
   // failed read hides the ratings rather than the page.
   const rateable = meditation.is_public && meditation.status === "completed";
   const canRate = rateable && !!user && !isOwner;
-  const [ratingStats, ownRating] = await Promise.all([
+
+  // The owner's earlier versions render below, in their own component: start
+  // that read now so it runs beside these rather than after them.
+  if (isOwner) preloadMeditationVersions(meditation.id);
+
+  // Everything below needs only the meditation and the user, so it is read
+  // at once rather than one request after another.
+  const [quota, freeRetry, chatId, ratingStats, ownRating] = await Promise.all([
+    user && isOwner
+      ? getQuotaUsage(user.id, supabase)
+      : { used: 0, limit: 0, remaining: 0, resetsAt: new Date().toISOString() },
+    user && isOwner && meditation.status === "failed"
+      ? isFreeRetryAvailable(meditation.id, user.id, supabase)
+      : { available: false, eventId: null },
+    isOwner ? getMeditationChatId(meditation.id) : null,
     rateable
       ? getRatingStats(supabase, [meditation.id])
           .then((stats) => stats.get(meditation.id) ?? null)

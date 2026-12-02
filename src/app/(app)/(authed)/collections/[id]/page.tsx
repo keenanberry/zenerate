@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { getCollectionWithItems } from "@/lib/meditation/actions";
 import { MeditationTrackList } from "@/components/meditation-track-list";
@@ -6,6 +7,12 @@ import { ParentLink } from "@/components/parent-link";
 import type { MeditationWithMeta } from "@/lib/meditation/types";
 import { RemoveFromCollectionButton } from "./remove-button";
 
+// One read per request, shared by generateMetadata and the page, so the
+// collection is read and its audio signed once. React's cache is scoped to
+// this request's render: never swap it for a cache across requests, since
+// the result carries signed audio URLs.
+const loadCollection = cache(getCollectionWithItems);
+
 export async function generateMetadata({
   params,
 }: {
@@ -13,7 +20,7 @@ export async function generateMetadata({
 }) {
   const { id } = await params;
   try {
-    const { collection } = await getCollectionWithItems(id);
+    const { collection } = await loadCollection(id);
     return { title: `${collection.name} | Zenerate` };
   } catch {
     return { title: "Collection | Zenerate" };
@@ -28,7 +35,7 @@ export default async function CollectionDetailPage({
   const { id } = await params;
   let collection, meditations;
   try {
-    const data = await getCollectionWithItems(id);
+    const data = await loadCollection(id);
     collection = data.collection;
     meditations = data.meditations;
   } catch {
