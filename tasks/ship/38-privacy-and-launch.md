@@ -1,6 +1,7 @@
 # Privacy Update + Open Signups
 
-**Status:** In progress: code half done (PR #63); the operator's launch checklist remains
+**Status:** In progress: code half done (PR #63); the launch checklist is down to enabling
+signups (audit 2026-12-02)
 **Priority:** Phase 6. The launch gate.
 **Phase:** 6 (seed & open)
 **Depends on:** 37, and every earlier phase's open items (10, 11, 15's forwarder, the 23/26 share cards)
@@ -21,19 +22,35 @@ signups open, and there's no date: they open when this list is done.
   from `auth.users`, and archived versions' audio objects need the same handling as
   current audio (`tasks/post-ship/account-deletion.md` gets a line).
 - **Launch checklist, run by the operator:**
-  - [ ] Phases 0–5 are Done (or Done* with only operator items left).
+  - [x] Phases 0–5 are Done (or Done* with only operator items left) (2026-12-02, launch-gate
+        audit: every row in `tasks/ship/README.md` reads Done or Done*; 10 moved to Done).
   - [x] 08's templates are pasted into production (2026-10-20).
-  - [ ] 11's password reset pages are built and verified in production.
-  - [ ] 10's cron run log is confirmed, and a production dump exists.
-  - [ ] 15's `privacy@zeneratestudio.com` forwarder delivers to the operator.
-  - [ ] The share-card checks from 23 and 26 pass.
+  - [x] 11's password reset pages are built and verified in production (2026-11-16: the
+        `www` callback is in Redirect URLs and a full reset worked; `OPERATOR-TODO.md` §2).
+  - [x] 10's cron run log is confirmed, and a production dump exists (2026-11-16: the
+        scheduled run returned 2XX in Observability, and `zenerate-2026-11-16.sql` restored
+        cleanly; `OPERATOR-TODO.md` §6. Rechecked 2026-12-02: the cron is registered,
+        `0 7 * * *`, and the route answers 401 without its secret).
+  - [x] 15's `privacy@zeneratestudio.com` forwarder delivers to the operator (2026-11-08:
+        ImprovMX, a test mail arrived; `OPERATOR-TODO.md` §2. Rechecked 2026-12-02: MX, SPF
+        and DMARC resolve publicly).
+  - [x] The share-card checks from 23 and 26 pass (2026-11-08: iMessage and Slack show the
+        lotus card with the title; `OPERATOR-TODO.md` §5).
   - [x] `NEXT_PUBLIC_SITE_URL` is set to the `www` host (2026-10-20).
-  - [ ] **Supabase → Auth → enable signups.**
+  - [ ] **Supabase → Auth → enable signups.** (2026-12-02: still off; production's
+        `/auth/v1/settings` returns `"disable_signup": true`. The steps before it are at the
+        top of `tasks/OPERATOR-TODO.md`.)
 
 ## Acceptance criteria
 
 - [ ] The privacy page changes are reviewed by the operator.
 - [ ] The checklist above is fully ticked, with dates.
+
+**Launch-gate audit (2026-12-02).** Every item above but the last is ticked from dated
+entries in `tasks/OPERATOR-TODO.md`, rechecked where a check could run from outside. One
+new gap: `/privacy` (dated November 21) says Vercel's AI Gateway carries only cover
+descriptions, but since PR #166 (2026-11-30) every studio conversation passes through it
+on its way to Anthropic. The copy needs that before signups open (room ZEN-20, follow-up T6).
 
 ## Outcome
 
