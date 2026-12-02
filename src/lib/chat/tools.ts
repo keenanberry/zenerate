@@ -18,7 +18,8 @@ import { AMBIENCE_IDS } from "@/lib/meditation/ambience";
 import type { MeditationSettings } from "@/lib/meditation/types";
 import { checkRenderScript } from "@/lib/audio/render-bounds";
 import { generateCover } from "@/lib/cover/generate";
-import { COVER_CAP } from "@/lib/cover/model";
+import { COVER_CAP, getDailyCoverLimit } from "@/lib/cover/model";
+import { isQuotaExempt } from "@/lib/audio/quota";
 import { COVER_STYLE_NAMES, MAX_SUBJECT_CHARS } from "@/lib/cover/prompt";
 import { storeCover } from "@/lib/cover/store";
 import { COVER_STYLE_RULES, photographMinorWord } from "@/lib/cover/subject";
@@ -146,6 +147,12 @@ export const makeCoverInput = z.object({
     .default("photograph")
     .describe(`How it is drawn. ${COVER_STYLE_RULES}`),
 });
+
+/** Postgres integer max: a daily cover cap the reserve RPC can never reach. */
+const NO_COVER_CAP = 2147483647;
+
+const COVER_DAILY_CAP_REACHED =
+  "This account has made today's covers, the most it can make in a day. The meditation keeps the cover it has for now; a new one can be made tomorrow. Tell the person in one plain sentence.";
 
 const COVER_FAILED =
   "The cover could not be made this time, and this try does not count against the cap. The meditation keeps the cover it has. Tell the person in one plain sentence.";
@@ -490,7 +497,12 @@ export const studioTools = {
       const service = createServiceClient();
       const { data: count, error: reserveError } = await service.rpc("reserve_cover_generation", {
         p_meditation: meditationId,
+        p_daily_cap: isQuotaExempt(ctx.userId) ? NO_COVER_CAP : getDailyCoverLimit(),
       });
+      // The owner's covers across every meditation in the last 24 hours.
+      if (reserveError?.message?.trim() === "daily_cover_cap_reached") {
+        throw new Error(COVER_DAILY_CAP_REACHED);
+      }
       if (reserveError) {
         console.error("[cover] reserve failed", reserveError.message);
         Sentry.captureException(new Error(`Cover reserve failed: ${reserveError.message}`), {

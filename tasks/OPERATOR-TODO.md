@@ -404,6 +404,22 @@ deployment's own OIDC token: no env var to set.
       browsers keep both for a year. PR 3 adds the 512px middle size for the Discover
       cards (below).
 
+### Generated covers: the per-user daily cap (ZEN-25)
+
+Merging applies `20261202000000_cover_daily_cap.sql` to production: a service-role-only
+`cover_generation_events` ledger, and `reserve_cover_generation` recreated with a
+`p_daily_cap` argument (default 10). Each account may now make **10 covers per rolling
+24 hours** across all its meditations, on top of 3 per meditation; a failed cover is
+given back. Set `PER_USER_DAILY_COVER_LIMIT` in Vercel to change it (unset means 10);
+accounts in `QUOTA_EXEMPT_USER_IDS` skip it. At the cap the agent says in a sentence that
+today's covers are made and the meditation keeps its cover for now.
+
+- [ ] Right after the merge: Supabase → Database → Migrations shows
+      `20261202000000_cover_daily_cap` as applied. Until it has, the new code's call passes
+      `p_daily_cap` to a function that does not take it, so every `makeCover` fails (the
+      designed cover stays and the agent says so) but nothing else breaks. Then make one
+      cover in the studio and check it appears.
+
 ### Generated covers: the backfill (cover art PR 3)
 
 PR 3 has no migration. Every cover stored from now on has a 512px middle size, which the

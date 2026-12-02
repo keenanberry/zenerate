@@ -39,6 +39,7 @@ describe.skipIf(!enabled)("owner deletion against local Supabase", () => {
   let meditationId: string;
   let chatId: string;
   let ledgerId: string;
+  let coverLedgerId: string;
 
   async function makeUser() {
     const email = `zen4-${randomUUID()}@example.com`;
@@ -124,6 +125,14 @@ describe.skipIf(!enabled)("owner deletion against local Supabase", () => {
     if (ledgerError) throw ledgerError;
     ledgerId = ledger.id;
 
+    const { data: coverLedger, error: coverLedgerError } = await service
+      .from("cover_generation_events")
+      .insert({ user_id: ownerId, meditation_id: meditationId })
+      .select("id")
+      .single();
+    if (coverLedgerError) throw coverLedgerError;
+    coverLedgerId = coverLedger.id;
+
     const { data: chat, error: chatError } = await owner
       .from("chats")
       .insert({ user_id: ownerId, meditation_id: meditationId, title: "ZEN-4 chat" })
@@ -193,6 +202,11 @@ describe.skipIf(!enabled)("owner deletion against local Supabase", () => {
 
     it("keeps the audio ledger row the monthly cap counts", async () => {
       const { data } = await service.from("audio_generation_events").select("user_id, meditation_id").eq("id", ledgerId).single();
+      expect(data).toEqual({ user_id: ownerId, meditation_id: null });
+    });
+
+    it("keeps the cover ledger row the daily cover cap counts", async () => {
+      const { data } = await service.from("cover_generation_events").select("user_id, meditation_id").eq("id", coverLedgerId).single();
       expect(data).toEqual({ user_id: ownerId, meditation_id: null });
     });
 
