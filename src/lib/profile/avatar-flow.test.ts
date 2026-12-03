@@ -146,4 +146,15 @@ describe("removeAvatar", () => {
     expect(await removeAvatar(OLD_OWN, deps)).toEqual({ ok: false, error: OFFLINE });
     expect(remove).not.toHaveBeenCalled();
   });
+
+  it("a refused save says the photo was not removed, not that one was not saved", async () => {
+    const { deps, remove } = setup({ save: { ok: false, error: "Invalid input" } });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await removeAvatar(OLD_OWN, deps)).toEqual({
+      ok: false,
+      error: "Couldn't remove the photo. Try again in a moment.",
+    });
+    spy.mockRestore();
+    expect(remove).not.toHaveBeenCalled();
+  });
 });

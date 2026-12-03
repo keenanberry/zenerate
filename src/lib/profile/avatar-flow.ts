@@ -33,16 +33,17 @@ export interface AvatarDeps {
 }
 
 const PHOTO_NOT_SAVED = "Couldn't save that photo. Try again in a moment.";
+const PHOTO_NOT_REMOVED = "Couldn't remove the photo. Try again in a moment.";
 
 /**
  * A refused save, in words for the person. The API's refusal is a
  * validation message ("Invalid URL; Avatar must be an https:// URL") about a
  * URL they never typed, so it goes to the console and they get a sentence.
  */
-function saveFailed(result: Extract<SaveResult, { ok: false }>): SaveResult {
+function saveFailed(result: Extract<SaveResult, { ok: false }>, message: string): SaveResult {
   if (result.error === OFFLINE) return result;
   console.error("Could not save the profile photo:", result.error);
-  return { ok: false, error: PHOTO_NOT_SAVED };
+  return { ok: false, error: message };
 }
 
 // The path is never reused, so a browser may keep the file for a year.
@@ -85,7 +86,7 @@ export async function changeAvatar(file: File, previousUrl: string | null, deps:
   const result = await deps.save({ avatar_url: deps.storage.publicUrl(path) });
   if (!result.ok) {
     await deleteOwn(deps.storage.publicUrl(path), deps).catch(() => {});
-    return saveFailed(result);
+    return saveFailed(result, PHOTO_NOT_SAVED);
   }
   await deleteOwn(previousUrl, deps).catch((error) => console.error(error));
   return result;
@@ -94,7 +95,7 @@ export async function changeAvatar(file: File, previousUrl: string | null, deps:
 /** Clear the profile's photo, then delete the file if it was an upload of theirs. */
 export async function removeAvatar(previousUrl: string | null, deps: AvatarDeps): Promise<SaveResult> {
   const result = await deps.save({ avatar_url: null });
-  if (!result.ok) return saveFailed(result);
+  if (!result.ok) return saveFailed(result, PHOTO_NOT_REMOVED);
   await deleteOwn(previousUrl, deps).catch((error) => console.error(error));
   return result;
 }

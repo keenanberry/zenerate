@@ -85,6 +85,18 @@ export function LoginForm({
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  // The steps' entries stay in history after signing in, and router.replace
+  // only replaces the last, so Back from where sign-in lands restores this
+  // page from the router's cache, past the proxy that sends a signed-in
+  // visitor on. Send them on from here too, to the same place.
+  const sendOnIfSignedIn = useEffectEvent(async () => {
+    const { data } = await supabase.auth.getUser();
+    if (data.user) router.replace(next);
+  });
+  useEffect(() => {
+    void sendOnIfSignedIn();
+  }, []);
+
   function signedIn() {
     resetBookmarkOverrides();
     router.replace(next);
