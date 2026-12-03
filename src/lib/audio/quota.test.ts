@@ -133,6 +133,25 @@ describe("isFreeRetryAvailable", () => {
     expect(result).toEqual({ available: false, eventId: null });
   });
 
+  it("returns false when the latest failed event is itself a free retry", async () => {
+    const supabase = makeRetrySupabase([
+      { data: { id: "evt-2", status: "failed", is_free_retry: true }, error: null },
+      // Would say "no retry yet" if it were asked; it must not be.
+      { data: null, error: null },
+    ]);
+    const result = await isFreeRetryAvailable("med-1", "user-1", supabase as never);
+    expect(result).toEqual({ available: false, eventId: null });
+  });
+
+  it("returns true for a failed paid render with is_free_retry false", async () => {
+    const supabase = makeRetrySupabase([
+      { data: { id: "evt-1", status: "failed", is_free_retry: false }, error: null },
+      { data: null, error: null },
+    ]);
+    const result = await isFreeRetryAvailable("med-1", "user-1", supabase as never);
+    expect(result).toEqual({ available: true, eventId: "evt-1" });
+  });
+
   it("returns false when failed event already has a retry", async () => {
     const supabase = makeRetrySupabase([
       { data: { id: "evt-1", status: "failed" }, error: null },
@@ -195,6 +214,16 @@ describe("reserveAudioGeneration", () => {
       { perUserCap: 3, globalCap: 500 },
     );
     expect(result).toEqual({ ok: false, reason: "invalid_retry" });
+  });
+
+  it("maps free_retry_used", async () => {
+    const supabase = makeRpcSupabase({ data: null, error: { message: "free_retry_used" } });
+    const result = await reserveAudioGeneration(
+      { userId: "u", meditationId: "m", retryOfEventId: "evt-free" },
+      supabase as never,
+      { perUserCap: 3, globalCap: 500 },
+    );
+    expect(result).toEqual({ ok: false, reason: "free_retry_used" });
   });
 
   it("rethrows unknown errors", async () => {

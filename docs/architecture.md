@@ -69,10 +69,11 @@ it only shows the audio card (`src/components/studio/audio-card.tsx`), and a ren
 when the owner presses **Make audio** there. The card posts to `/api/audio/generate` and
 only then answers the tool with `addToolOutput`, so the agent can never spend a render on
 its own. The only other callers of the route are the meditation page's generate panel and
-its free retry (`audio-section.tsx`).
+its retry (`audio-section.tsx`).
 
-The route accepts a meditation in `script_ready`, or in `completed` when it has a
-row in `meditation_drafts` (a revision the agent made after the audio existed). The second is a
+The route accepts a meditation in `script_ready`, in `failed` (a paid try again once the free
+retry is spent), or in `completed` when it has a
+row in `meditation_drafts` (a revision the agent made after the audio existed). The last is a
 **draft render**, described next.
 
 ## Who Writes What (task 58)
@@ -107,7 +108,11 @@ generation, and the workflow's `fetchAndParse` checks it again on what it hands 
 since the owner can edit between the two. The route also checks the effective voice (the
 requested one, else the saved one, else the default) against the collection and always hands
 it to the workflow. A failed render counts toward both audio caps (its free retry makes a
-genuine failure whole); only the route's own `refunded` events give a slot back.
+genuine failure whole); only the route's own `refunded` events give a slot back. The free
+retry is one per original failure: `reserve_audio_generation` refuses a free retry of a free
+retry (`free_retry_used`, 20261203000000), and `isFreeRetryAvailable` gives the cards the
+same answer, so after a failed free retry both offer a paid **Try again** or the cap message
+(`src/lib/audio/failed-render.ts`).
 
 ## Draft Renders and Archived Versions
 

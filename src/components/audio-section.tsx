@@ -6,9 +6,10 @@ import { GenerateAudioPanel, type QuotaProp } from "@/components/generate-audio-
 import { AudioProcessingStatus } from "@/components/audio-processing-status";
 import { SessionPlayer } from "@/components/session-player";
 import { getMeditationAudio } from "@/lib/meditation/actions";
-import { Button } from "@/components/ui/button";
-import { AlertCircle, RotateCcw } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { generateErrorMessage } from "@/lib/audio/generate-error";
+import { FailedRenderCard } from "@/components/failed-render-card";
+import { failedRenderOffer, type FailedRenderOffer } from "@/lib/audio/failed-render";
+import { getRetryOffer, type RetryOffer } from "@/lib/audio/actions";
 
 interface AudioSectionProps {
   meditation: MeditationWithMeta;
@@ -35,6 +36,22 @@ export function AudioSection({
   });
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  // The server's answer to "what can a failed render do next", from the page
+  // load and asked again whenever a render fails here. Null while it is being
+  // asked, so a spent free retry is never offered on a stale answer.
+  const [retryOffer, setRetryOffer] = useState<RetryOffer | null>({
+    freeRetryEventId,
+    quota: { ...quota, unlimited: quota.unlimited ?? false },
+  });
+
+  const reloadRetryOffer = useCallback(async () => {
+    setRetryOffer(null);
+    try {
+      setRetryOffer(await getRetryOffer(meditation.id));
+    } catch {
+      setRetryError("Couldn't check what's available. Reload the page to try again.");
+    }
+  }, [meditation.id]);
 
   const handleGenerationStarted = useCallback(() => {
     setStatus("processing_audio");
@@ -48,28 +65,34 @@ export function AudioSection({
 
   const handleFailed = useCallback(() => {
     setStatus("failed");
-  }, []);
+    setRetryError(null);
+    reloadRetryOffer();
+  }, [reloadRetryOffer]);
 
-  async function handleFreeRetry() {
-    if (!freeRetryEventId) return;
+  async function handleRetry(next: Extract<FailedRenderOffer, { action: "free" | "paid" }>) {
+    if (retrying) return;
     setRetrying(true);
     setRetryError(null);
     try {
       const res = await fetch("/api/audio/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        // A paid try again sends no voice or bed either: the route narrates
+        // with the saved ones, as the failed render did.
         body: JSON.stringify({
           meditationId: meditation.id,
-          retryOfEventId: freeRetryEventId,
+          ...(next.action === "free" && { retryOfEventId: next.eventId }),
         }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? "Failed to start retry");
+        throw new Error(generateErrorMessage(res.status, data));
       }
       setStatus("processing_audio");
     } catch (err) {
       setRetryError(err instanceof Error ? err.message : "Something went wrong");
+      // The answer has changed under us (a spent retry, the cap): ask again.
+      reloadRetryOffer();
     } finally {
       setRetrying(false);
     }
@@ -103,36 +126,12 @@ export function AudioSection({
 
   if (status === "failed" && isOwner) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-5 py-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-            <AlertCircle className="h-6 w-6 text-destructive" />
-          </div>
-          <div className="text-center">
-            <p className="font-medium">Audio generation failed</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Something went wrong during processing.
-              {freeRetryEventId
-                ? " You can retry once for free — it won't count against your monthly quota."
-                : " A free retry isn't available for this meditation."}
-            </p>
-          </div>
-          {retryError && (
-            <p className="text-sm text-destructive">{retryError}</p>
-          )}
-          {freeRetryEventId && (
-            <Button
-              variant="default"
-              className="gap-2"
-              onClick={handleFreeRetry}
-              disabled={retrying}
-            >
-              <RotateCcw className="h-4 w-4" />
-              {retrying ? "Retrying..." : "Retry — free"}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+      <FailedRenderCard
+        offer={retryOffer && failedRenderOffer(retryOffer.freeRetryEventId, retryOffer.quota)}
+        starting={retrying}
+        error={retryError}
+        onRetry={handleRetry}
+      />
     );
   }
 

@@ -155,3 +155,35 @@ export async function getLastAudioChoices(): Promise<LastAudioChoices> {
   if (!user) return { voice: null, ambience: null };
   return lastAudioChoices(supabase, user.id);
 }
+
+export type RetryOffer = {
+  freeRetryEventId: string | null;
+  quota: { remaining: number; limit: number; unlimited: boolean; resetsAt: string };
+};
+
+/**
+ * What a failed render on the meditation page may do next, asked again after
+ * a render fails in-session so the page follows the server (one free retry
+ * per original failure, then a paid try again or the cap message).
+ */
+export async function getRetryOffer(meditationId: string): Promise<RetryOffer> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const [usage, retry] = await Promise.all([
+    getQuotaUsage(user.id, supabase),
+    isFreeRetryAvailable(meditationId, user.id, supabase),
+  ]);
+  return {
+    freeRetryEventId: retry.eventId,
+    quota: {
+      remaining: usage.remaining,
+      limit: usage.limit,
+      unlimited: usage.unlimited,
+      resetsAt: usage.resetsAt,
+    },
+  };
+}

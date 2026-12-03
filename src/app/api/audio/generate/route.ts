@@ -70,8 +70,9 @@ export async function POST(req: Request) {
   }
 
   // A retry follows a failed render. Otherwise there must be a script with no
-  // audio yet, or a revision (a meditation_drafts row) made after the audio,
-  // which the workflow renders in place of the current script.
+  // audio yet, a failed render to try again at full price (its free retry
+  // spent or refused), or a revision (a meditation_drafts row) made after the
+  // audio, which the workflow renders in place of the current script.
   //
   // A revision of a meditation that has audio is a draft render: status stays
   // completed for its whole life, so the current version keeps playing for
@@ -81,7 +82,9 @@ export async function POST(req: Request) {
   const draftRender = meditation.status === "completed" && draft !== null;
   const allowed = retryOfEventId
     ? meditation.status === "failed" || (draftRender && draftStatus === "failed")
-    : meditation.status === "script_ready" || (draftRender && draftStatus !== "processing");
+    : meditation.status === "script_ready" ||
+      meditation.status === "failed" ||
+      (draftRender && draftStatus !== "processing");
   if (!allowed) {
     return NextResponse.json(
       {
@@ -154,6 +157,17 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: "Audio generation is temporarily unavailable. Try again next month." },
         { status: 503 },
+      );
+    }
+    if (reserve.reason === "free_retry_used") {
+      // One free retry per original failure: this render was the free retry.
+      return NextResponse.json(
+        {
+          error:
+            "The free retry for this meditation has been used. Trying again counts against your monthly renders.",
+          code: "free_retry_used",
+        },
+        { status: 400 },
       );
     }
     return NextResponse.json(
