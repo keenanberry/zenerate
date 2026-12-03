@@ -16,7 +16,10 @@ vi.mock("@/components/ui/responsive-menu", () => {
     ResponsiveMenuSeparator: () => <hr />,
   };
 });
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, refresh: () => {} }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/discover",
+  useRouter: () => ({ replace: () => {}, refresh: () => {} }),
+}));
 vi.mock("@/components/add-to-collection-dialog", () => ({
   AddToCollectionDialog: ({ anchor }: { anchor: ReactNode }) => <>{anchor}</>,
 }));
@@ -51,6 +54,11 @@ function items(props: Partial<Props>): string[] {
 const visibility = (isPublic: boolean) => ({ isPublic, isPending: false, toggle: () => {} });
 
 describe("MeditationMenu", () => {
+  it("sends a signed-out download to sign-in and back to this page", () => {
+    const html = renderToStaticMarkup(<MeditationMenu {...base} hasAudio />);
+    expect(html).toMatch(/href="\/login\?next=%2Fdiscover"[^>]*>.*?Sign in to download/);
+  });
+
   it("gives a signed-out visitor Share and Report", () => {
     expect(items({})).toEqual(["Share", "—", "Report"]);
   });

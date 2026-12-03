@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { SignInLink } from "@/components/sign-in-link";
 import { useRouter } from "next/navigation";
 import {
   Download,
@@ -197,10 +198,10 @@ export function MeditationMenu({
                   Download
                 </a>
               ) : (
-                <Link href="/login">
+                <SignInLink>
                   <Download />
                   Sign in to download
-                </Link>
+                </SignInLink>
               )}
             </ResponsiveMenuItem>
           )}

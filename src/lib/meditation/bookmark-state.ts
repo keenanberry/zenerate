@@ -24,11 +24,6 @@ export function bookmarkLabel(isBookmarked: boolean, title?: string): string {
   return isBookmarked ? `Remove ${title} from saved` : `Save ${title} for later`;
 }
 
-/** Where a signed-out tap goes: sign in, then back to the page it came from. */
-export function signInHref(returnTo: string): string {
-  return `/login?next=${encodeURIComponent(returnTo)}`;
-}
-
 /**
  * The /account list's page size: the server renders the first page and each
  * "Load more" asks for as many. Here rather than in the client component: a

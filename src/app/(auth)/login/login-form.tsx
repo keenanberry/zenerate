@@ -39,9 +39,12 @@ async function googleEnabled(): Promise<boolean> {
  */
 export function LoginForm({
   next,
+  reason = null,
   initialError,
 }: {
   next: string;
+  /** Why sign-in was asked for (a bookmark tapped signed out), said in place of the welcome line. */
+  reason?: string | null;
   initialError: string | null;
 }) {
   const [step, setStep] = useState<Step>("start");
@@ -368,7 +371,7 @@ export function LoginForm({
   }
 
   return (
-    <AuthCard title="Welcome" description="Sign in, or create a free account">
+    <AuthCard title="Welcome" description={reason ?? "Sign in, or create a free account"}>
       <div className="space-y-6">
         <Button
           type="button"

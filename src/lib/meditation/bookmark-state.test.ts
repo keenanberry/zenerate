@@ -9,7 +9,6 @@ import {
   setBookmark,
   setBookmarkOverride,
   setBookmarkPending,
-  signInHref,
   subscribeBookmarks,
 } from "./bookmark-state";
 
@@ -32,14 +31,6 @@ describe("labels", () => {
     expect(bookmarkLabel(true, "Evening Calm")).toBe("Remove Evening Calm from saved");
     expect(bookmarkLabel(false)).toBe("Save for later");
     expect(bookmarkLabel(true)).toBe("Remove from saved");
-  });
-});
-
-describe("signInHref", () => {
-  it("returns to the page, query and all", () => {
-    expect(signInHref("/discover?q=sleep&tag=rest")).toBe(
-      "/login?next=%2Fdiscover%3Fq%3Dsleep%26tag%3Drest",
-    );
   });
 });
 
