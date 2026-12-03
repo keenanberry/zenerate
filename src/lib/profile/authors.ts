@@ -43,3 +43,28 @@ export async function getMeditationAuthors(
   }
   return authors;
 }
+
+/**
+ * The byline for each meditation that has one, keyed by meditation id: the
+ * author's display name when they have a public profile and a name, and the
+ * meditation is not the viewer's own (their own name on their own work says
+ * nothing). One call for every id; a failed lookup is logged and reads as
+ * "no bylines", so the page still renders.
+ */
+export async function getBylines(
+  supabase: Pick<SupabaseClient, "rpc">,
+  meditationIds: string[],
+  viewerId: string | null | undefined,
+): Promise<Record<string, string>> {
+  const bylines: Record<string, string> = {};
+  if (meditationIds.length === 0) return bylines;
+  const authors = await getMeditationAuthors(supabase, meditationIds).catch((err) => {
+    console.error("Could not load meditation authors:", err);
+    return new Map<string, MeditationAuthor>();
+  });
+  for (const [meditationId, author] of authors) {
+    const name = author.display_name?.trim();
+    if (name && author.id !== viewerId) bylines[meditationId] = name;
+  }
+  return bylines;
+}

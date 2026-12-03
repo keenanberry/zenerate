@@ -19,6 +19,7 @@ import { TAG_LABELS } from "@/lib/meditation/tags";
 import { withRatingStats } from "@/lib/meditation/ratings";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { getViewer } from "@/lib/profile/viewer";
+import { getBylines } from "@/lib/profile/authors";
 import { initials } from "@/lib/navigation/app-tabs";
 import { AccountAvatarLink } from "@/components/account-avatar-link";
 import { MeditationListView } from "@/components/meditation-list-view";
@@ -78,8 +79,12 @@ async function Results({ filters }: { filters: DiscoverFilters }) {
       data: { user },
     },
   ] = await Promise.all([getPublicMeditations(filters), supabase.auth.getUser()]);
-  // Every result's average and count in one lookup, never one per card.
-  const [meditations] = await withRatingStats(supabase, [found]);
+  // Every result's average and count in one lookup, never one per card, and
+  // every author beside it.
+  const [[meditations], bylines] = await Promise.all([
+    withRatingStats(supabase, [found]),
+    getBylines(supabase, found.map((m) => m.id), user?.id),
+  ]);
 
   const category = filters.category ? getCategory(filters.category) : undefined;
   const heading = filters.q
@@ -121,6 +126,7 @@ async function Results({ filters }: { filters: DiscoverFilters }) {
           <MeditationListView
             meditations={meditations}
             showFavorite={!!user}
+            bylines={bylines}
           />
         </DiscoverViewWrapper>
       )}
@@ -141,8 +147,16 @@ async function Rows() {
     getPickedForYou(),
     supabase.auth.getUser(),
   ]);
-  // Both rows' averages and counts in one lookup, never one per card.
-  const [popular, picked] = await withRatingStats(supabase, [popularRow, pickedRow]);
+  // Both rows' averages and counts in one lookup, never one per card, and
+  // both rows' authors beside it.
+  const [[popular, picked], bylines] = await Promise.all([
+    withRatingStats(supabase, [popularRow, pickedRow]),
+    getBylines(
+      supabase,
+      [...popularRow, ...pickedRow].map((m) => m.id),
+      user?.id,
+    ),
+  ]);
 
   return (
     <>
@@ -151,6 +165,7 @@ async function Rows() {
         title="Popular"
         description="What listeners keep coming back to."
         meditations={popular}
+        bylines={bylines}
       />
       <DiscoverRow
         id="picked-heading"
@@ -161,6 +176,7 @@ async function Rows() {
             : "House picks to start with."
         }
         meditations={picked}
+        bylines={bylines}
       />
     </>
   );

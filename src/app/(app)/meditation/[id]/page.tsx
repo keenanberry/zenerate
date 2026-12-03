@@ -24,6 +24,7 @@ import {
 import { MeditationRatings } from "@/components/meditation-ratings";
 import { getOwnRating, getRatingStats } from "@/lib/meditation/ratings";
 import { getSessionUser } from "@/lib/profile/viewer";
+import { getBylines } from "@/lib/profile/authors";
 
 // One read per request, shared by generateMetadata and the page. React's
 // cache is scoped to this request's render and keeps nothing between viewers;
@@ -79,7 +80,7 @@ export default async function MeditationDetailPage({
 
   // Everything below needs only the meditation and the user, so it is read
   // at once rather than one request after another.
-  const [quota, freeRetry, chatId, ratingStats, ownRating] = await Promise.all([
+  const [quota, freeRetry, chatId, ratingStats, ownRating, bylines] = await Promise.all([
     user && isOwner
       ? getQuotaUsage(user.id, supabase)
       : { used: 0, limit: 0, remaining: 0, resetsAt: new Date().toISOString() },
@@ -103,6 +104,11 @@ export default async function MeditationDetailPage({
             return undefined;
           })
       : null,
+    // Who made it, on a public meditation that is not the viewer's own: the
+    // owner's own name on their own page says nothing.
+    meditation.is_public && !isOwner
+      ? getBylines(supabase, [meditation.id], user?.id)
+      : ({} as Record<string, string>),
   ]);
   const length = meditation.settings?.duration
     ? `${meditation.settings.duration} min`
@@ -149,6 +155,7 @@ export default async function MeditationDetailPage({
                   description={meditation.description}
                   tags={meditation.tags ?? []}
                   meta={length}
+                  byline={bylines[meditation.id]}
                   isPublic={isOwner && hasAudio ? meditation.is_public : null}
                   ratingStats={ratingStats}
                   // Save for later (card ZEN-8): anyone may see it on a
