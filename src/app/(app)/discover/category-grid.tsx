@@ -66,7 +66,7 @@ export function CategoryTile({
         alt=""
         loading={eager ? "eager" : "lazy"}
         style={{ objectPosition: CATEGORY_IMAGES[category.slug].objectPosition }}
-        className="absolute inset-0 size-full object-cover group-hover:opacity-85 group-active:opacity-75 motion-safe:transition-opacity motion-safe:duration-75"
+        className="absolute inset-0 size-full object-cover group-hover:opacity-85 group-active:opacity-75 group-active:duration-0 motion-safe:transition-opacity motion-safe:duration-75"
         // A fixed asset served as stored from the CDN, so it spends no
         // Image Optimization quota.
         unoptimized
@@ -107,7 +107,7 @@ function DesignedTile({ category, href }: { category: DiscoverCategory; href: st
         tags={tags}
         title={category.label}
         size={112}
-        className="absolute top-0 -right-6 h-full w-auto rounded-none [mask-image:linear-gradient(to_right,transparent,black_45%)] group-hover:opacity-85 group-active:opacity-75 motion-safe:transition-opacity motion-safe:duration-75"
+        className="absolute top-0 -right-6 h-full w-auto rounded-none [mask-image:linear-gradient(to_right,transparent,black_45%)] group-hover:opacity-85 group-active:opacity-75 group-active:duration-0 motion-safe:transition-opacity motion-safe:duration-75"
       />
     </Link>
   );

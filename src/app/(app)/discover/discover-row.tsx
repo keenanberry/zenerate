@@ -54,8 +54,8 @@ export function DiscoverRow({
                 title={m.title}
                 size={176}
                 coverUrl={m.cover_url}
-                // Pressed, the art dims, a step past its hover.
-                className="h-auto w-full group-active:opacity-75 motion-safe:transition-opacity motion-safe:duration-75"
+                // Pressed, the art dims at once, a step past its hover; it fades back.
+                className="h-auto w-full group-active:opacity-75 group-active:duration-0 motion-safe:transition-opacity motion-safe:duration-75"
               />
               <div className="space-y-1">
                 <p className="line-clamp-2 font-serif text-base font-medium leading-snug group-hover:text-accent-foreground">

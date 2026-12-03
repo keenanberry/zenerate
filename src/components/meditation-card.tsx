@@ -48,7 +48,7 @@ export function MeditationCard({
         href={href}
         tabIndex={-1}
         aria-hidden
-        className="block group-has-[a:active]:opacity-75 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
+        className="block group-has-[a:active]:opacity-75 group-has-[a:active]:duration-0 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
       >
         {/* Drawn at the column's widest and scaled to fit it: about 314px, in
             the three-column grid just below lg (sm:grid-cols-3 in max-w-5xl),

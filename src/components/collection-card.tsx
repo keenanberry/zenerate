@@ -15,7 +15,7 @@ export function CollectionCard({ collection }: CollectionCardProps) {
         href={`/collections/${collection.id}`}
         tabIndex={-1}
         aria-hidden
-        className="block group-has-[a:active]:opacity-75 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
+        className="block group-has-[a:active]:opacity-75 group-has-[a:active]:duration-0 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
       >
         <CollectionArtwork id={collection.id} covers={collection.covers ?? []} size={240} />
       </Link>
