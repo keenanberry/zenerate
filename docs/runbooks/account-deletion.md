@@ -1,7 +1,8 @@
 # Runbook — Account Deletion Request
 
-Until self-serve deletion ships (`tasks/post-ship/account-deletion.md`), `/privacy` sends
-deletion requests to `privacy@zeneratestudio.com` and promises a response within 30 days.
+Until self-serve deletion ships (`tasks/post-ship/account-deletion.md`), `/privacy` and the
+Account page send deletion requests to `privacy@zeneratestudio.com`; `/privacy` promises a
+response within 30 days.
 This is the whole procedure. Steps 1–3 work from the Supabase dashboard; step 4 runs on
 each Mac that holds backup dumps.
 

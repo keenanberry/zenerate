@@ -244,8 +244,8 @@ export default function PrivacyPage() {
       <p>
         A conversation is kept until you delete it or your account. You can
         delete a conversation yourself at any time, from its studio, or from
-        your drafts on the Create page. Deleting a meditation keeps the conversation it was made
-        in, so you can make it again.
+        your drafts on the Create page. Deleting a meditation keeps the
+        conversation it was made in, so you can make it again.
       </p>
 
       <h2>Cookies and local storage</h2>
