@@ -517,6 +517,10 @@ texture in the interface and it stays unadorned.
   with one (task 54). A list, a shelf
   or a card names a meditation's first tag in its meta line instead (task 48); two or more
   filled pills per row outweighed the title and read as a to-do app.
+- **Bylines (card ZEN-29).** On someone else's public meditation whose author has a
+  public profile, the author's name leads the meta line as plain Dusk text, `Name · Tag ·
+  10 min`: on Bookmarks rows, Discover's shelves and results, and the meditation page.
+  Never on the viewer's own meditation, and no avatar or bio beside it.
 
 ### Track Rows
 A meditation in a list (`TrackRow`, in My meditations, Favorites, Bookmarks and a
