@@ -12,9 +12,10 @@ import {
   gateway,
 } from "ai";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
-import { MAX_MESSAGE_CHARS, reserveChatTurn } from "@/lib/ai/quota";
+import { DAILY_CHAT_LIMIT_CODE, MAX_MESSAGE_CHARS, reserveChatTurn } from "@/lib/ai/quota";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@/lib/supabase/service-role";
+import { streamErrorText } from "@/lib/chat/stream-errors";
 import { loadChat, loadMessages, messageText, saveMessages, touchChat } from "@/lib/chat/store";
 import {
   prepareStudioStep,
@@ -164,11 +165,14 @@ export async function POST(req: Request) {
   const service = createServiceClient();
   const turn = await reserveChatTurn(service, user.id);
   if (!turn.ok) {
+    // The per-user ceiling is an expected outcome, not an error: the studio
+    // reads the code and shows when it resets, so it is not logged here.
     return turn.reason === "quota_exceeded"
       ? NextResponse.json(
           {
-            error:
-              "You've sent a lot of messages today. Take a breather, and pick this up again tomorrow.",
+            error: "You've reached today's message limit in the studio.",
+            code: DAILY_CHAT_LIMIT_CODE,
+            resetsAt: turn.resetsAt,
           },
           { status: 429 },
         )
@@ -237,11 +241,9 @@ export async function POST(req: Request) {
       stream: result.stream,
       originalMessages: messages,
       generateMessageId,
-      onError: (error) => {
-        console.error("[chat] stream error", error);
-        Sentry.captureException(error, { tags: { area: "chat" } });
-        return "Something went wrong on our side. Try sending that again.";
-      },
+      // Failed tool calls come through here as well as stream errors; a cap
+      // a tool reached keeps its sentence and is not reported.
+      onError: (error) => streamErrorText(error),
       onEnd: async ({ messages: final }) => {
         try {
           // New messages, plus the continued one whose parts just grew.

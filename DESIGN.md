@@ -906,7 +906,7 @@ the conversation on the left, the script on the right.
   list in place: one row per option, a Primary check on the chosen one, the name with
   the gender in Dusk, the description wrapping to at most two lines, and its own Listen;
   hover and the chosen row take `--card-hover`. One preview plays at a time. The meditation
-  page's Generate Audio panel uses the same rows (`src/components/audio-choices.tsx`).
+  page's Make the audio panel uses the same rows (`src/components/audio-choices.tsx`).
   The chat scrolls the card's top into view when it appears, not its bottom.
 - **Starting a render:** the Make audio button stays at full strength with a spinner and
   "Starting…" while the request runs (`aria-busy`, no pointer events); `disabled` would
@@ -927,9 +927,19 @@ the conversation on the left, the script on the right.
   with a spinner while it streams and "Script updated" after, and tapping it opens the
   sheet.
 - **Errors:** inline at the end of the conversation, in a 12px-radius block on a 10% Ember
-  fill with a 30% Ember border and a "Try again" outline button, for a 429 and a broken
-  stream alike. A reload that lands while a reply is still being written shows a Card
+  fill with a 30% Ember border and a "Try again" outline button, for a broken stream or a
+  busy studio. A reload that lands while a reply is still being written shows a Card
   saying so, with a Reload button.
+- **Limits are not errors.** Reaching a cap is an expected outcome, so it never takes
+  Ember. The daily chat ceiling is a Card with a Dusk clock icon, "You've reached
+  today's message limit." and, in Dusk, when more can be sent; no Try again. When the
+  latest script has no audio card yet, the notice offers a primary "Make the audio" that
+  opens the audio card in place, since the quick reply is itself a chat message. The
+  monthly render cap is a Hairline-bordered 8px-radius notice with a Dusk calendar icon,
+  on the studio's card and the meditation page's panel alike (`RenderCapNotice`). Both
+  surfaces name the action **Make audio** and the unit a **render**.
+- **A failed render:** the audio card is the source of truth. The agent's "your audio
+  is on its way" after a started card is hidden once the card shows the render failed.
 
 ### Sign-in
 `/login` (task 57) is one 28rem `AuthCard` for signing in and signing up, in three steps

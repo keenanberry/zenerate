@@ -9,6 +9,8 @@ import { AudioLines, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { DEFAULT_VOICE_ID } from "@/lib/voices/catalog";
 import { generateErrorMessage } from "@/lib/audio/generate-error";
+import { isRenderCapResponse, renderCostLine } from "@/lib/audio/render-cap";
+import { RenderCapNotice } from "@/components/render-cap-notice";
 import { getLastAudioChoices, type LastAudioChoices } from "@/lib/audio/actions";
 import { choiceNote, resolveChoice } from "@/lib/audio/choices";
 import { savedAmbience, type AmbienceId } from "@/lib/meditation/ambience";
@@ -46,14 +48,11 @@ export function GenerateAudioPanel({
   const [generating, setGenerating] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The cap reached between loading the page and the click (another tab).
+  const [capReached, setCapReached] = useState(false);
 
-  const exhausted = !quota.unlimited && quota.remaining === 0;
+  const exhausted = !quota.unlimited && (quota.remaining === 0 || capReached);
   const isLast = !quota.unlimited && quota.remaining === 1;
-  const resetDate = new Date(quota.resetsAt).toLocaleDateString(undefined, {
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
 
   useEffect(() => {
     getLastAudioChoices()
@@ -91,12 +90,19 @@ export function GenerateAudioPanel({
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (isRenderCapResponse(res.status, data)) {
+          // Not a failure: the notice below takes over.
+          setCapReached(true);
+          setGenerating(false);
+          setConfirming(false);
+          return;
+        }
         throw new Error(generateErrorMessage(res.status, data));
       }
 
       // Success only. Failures are rendered inline by this panel already --
       // toasting them too would report one failure twice.
-      toast.success("Audio generation started", {
+      toast.success("Making the audio", {
         description: "This takes a few minutes. You can leave this page.",
       });
       onStarted();
@@ -122,9 +128,9 @@ export function GenerateAudioPanel({
     <Card>
       <CardContent className="space-y-6">
         <div className="space-y-1">
-          <h2 className="font-serif text-lg font-medium">Generate Audio</h2>
+          <h2 className="font-serif text-lg font-medium">Make the audio</h2>
           <p className="text-sm text-muted-foreground">
-            Choose a voice and a background, then generate the audio for your meditation.
+            Choose a voice and a background, then make the audio for your meditation.
           </p>
         </div>
 
@@ -155,18 +161,10 @@ export function GenerateAudioPanel({
           </div>
         )}
 
-        {quota.unlimited ? (
-          <p className="text-xs text-muted-foreground">
-            Your account has unlimited audio generations.
-          </p>
-        ) : exhausted ? (
-          <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            You&apos;ve used all {quota.limit} audio generations this month. Resets {resetDate}.
-          </div>
+        {exhausted ? (
+          <RenderCapNotice limit={quota.limit} resetsAt={quota.resetsAt} />
         ) : (
-          <p className="text-xs text-muted-foreground">
-            This will use 1 of your {quota.remaining} remaining audio generations this month.
-          </p>
+          <p className="text-xs text-muted-foreground">{renderCostLine(quota)}</p>
         )}
 
         {confirming ? (
@@ -180,10 +178,10 @@ export function GenerateAudioPanel({
               {generating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Starting generation...
+                  Starting…
                 </>
               ) : (
-                "Confirm — use last generation"
+                "Confirm — use last render"
               )}
             </Button>
             <Button
@@ -213,7 +211,7 @@ export function GenerateAudioPanel({
             ) : (
               <>
                 <AudioLines className="h-4 w-4" />
-                Generate Audio
+                Make audio
               </>
             )}
           </Button>

@@ -53,9 +53,44 @@ export function getGlobalDailyChatTurnLimit(): number {
 
 export type ChatTurnReservation =
   | { ok: true }
-  | { ok: false; reason: "quota_exceeded" | "global_cap_reached" };
+  | {
+      ok: false;
+      reason: "quota_exceeded";
+      /** When the next turn frees up (ISO), or null when it could not be read. */
+      resetsAt: string | null;
+    }
+  | { ok: false; reason: "global_cap_reached" };
 
-const REFUSALS = new Set(["quota_exceeded", "global_cap_reached"]);
+/**
+ * The `code` of /api/chat's 429 at the per-user ceiling. The studio tells
+ * the ceiling from a real failure by the status and this code, never by the
+ * sentence, which is free to change.
+ */
+export const DAILY_CHAT_LIMIT_CODE = "daily_chat_limit";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * When the user's next turn frees up under the rolling 24-hour ceiling: the
+ * `limit`-th newest turn leaves the window 24 hours after it was taken. Null
+ * when the ledger cannot be read; the refusal stands either way.
+ */
+export async function chatCeilingResetsAt(
+  supabase: SupabaseClient,
+  userId: string,
+  limit: number,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("chat_turns")
+    .select("created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .range(limit - 1, limit - 1)
+    .maybeSingle();
+  const takenAt = Date.parse((data as { created_at?: string } | null)?.created_at ?? "");
+  if (error || Number.isNaN(takenAt)) return null;
+  return new Date(takenAt + DAY_MS).toISOString();
+}
 
 /**
  * Reserve one model turn in the chat_turns ledger, or say which ceiling
@@ -69,16 +104,22 @@ export async function reserveChatTurn(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<ChatTurnReservation> {
+  const perUserCap = getDailyChatMessageLimit();
   const { error } = await supabase.rpc("reserve_chat_turn", {
     p_user_id: userId,
-    p_per_user_cap: getDailyChatMessageLimit(),
+    p_per_user_cap: perUserCap,
     p_global_cap: getGlobalDailyChatTurnLimit(),
   });
   if (!error) return { ok: true };
 
   const reason = error.message?.trim();
-  if (reason && REFUSALS.has(reason)) {
-    return { ok: false, reason: reason as "quota_exceeded" | "global_cap_reached" };
+  if (reason === "quota_exceeded") {
+    return {
+      ok: false,
+      reason,
+      resetsAt: await chatCeilingResetsAt(supabase, userId, perUserCap).catch(() => null),
+    };
   }
+  if (reason === "global_cap_reached") return { ok: false, reason };
   throw new Error(`reserve_chat_turn failed: ${error.message}`);
 }

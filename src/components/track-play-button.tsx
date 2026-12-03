@@ -97,7 +97,7 @@ function unplayableMessage(status: string) {
     ? "Audio is being generated…"
     : status === "failed"
       ? "Audio generation failed"
-      : "Generate audio first";
+      : "Make the audio first";
 }
 
 /** The index column from `sm`: the number, a play icon on row hover. */

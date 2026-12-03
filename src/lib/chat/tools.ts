@@ -26,6 +26,7 @@ import { COVER_STYLE_RULES, photographMinorWord } from "@/lib/cover/subject";
 import { createClient as createServiceClient } from "@/lib/supabase/service-role";
 import { MAKE_AUDIO_REPLY } from "./replies";
 import { strictInput } from "./strict-schema";
+import { LimitReached } from "./stream-errors";
 
 /**
  * What the route hands each server tool. The client is the caller's
@@ -501,7 +502,7 @@ export const studioTools = {
       });
       // The owner's covers across every meditation in the last 24 hours.
       if (reserveError?.message?.trim() === "daily_cover_cap_reached") {
-        throw new Error(COVER_DAILY_CAP_REACHED);
+        throw new LimitReached(COVER_DAILY_CAP_REACHED);
       }
       if (reserveError) {
         console.error("[cover] reserve failed", reserveError.message);
@@ -511,7 +512,7 @@ export const studioTools = {
         throw new Error(COVER_FAILED);
       }
       if (count === null) {
-        throw new Error(
+        throw new LimitReached(
           `This meditation has had its ${COVER_CAP} covers, the most it can have. Tell the person in a sentence that the current cover stays.`,
         );
       }

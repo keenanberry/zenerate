@@ -48,6 +48,7 @@ vi.mock("@/lib/ai/quota", async (importOriginal) => {
 
 import { POST } from "./route";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
+import { DAILY_CHAT_LIMIT_CODE } from "@/lib/ai/quota";
 
 const CHAT_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -145,14 +146,25 @@ describe("POST /api/chat", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 429 at the daily ceiling, without calling the model", async () => {
-    mockReserve.mockResolvedValue({ ok: false, reason: "quota_exceeded" });
+  it("returns 429 at the daily ceiling, with its code and reset time, without calling the model", async () => {
+    mockReserve.mockResolvedValue({
+      ok: false,
+      reason: "quota_exceeded",
+      resetsAt: "2026-12-04T09:15:00.000Z",
+    });
     const spy = vi.spyOn(model.current as MockLanguageModelV4, "doStream");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await POST(post({ chatId: CHAT_ID, message: userMessage("hi") }));
     expect(res.status).toBe(429);
-    expect((await res.json()).error).toMatch(/tomorrow/);
+    const body = await res.json();
+    expect(body.code).toBe(DAILY_CHAT_LIMIT_CODE);
+    expect(body.resetsAt).toBe("2026-12-04T09:15:00.000Z");
+    expect(typeof body.error).toBe("string");
     expect(spy).not.toHaveBeenCalled();
     expect(mockSaveMessages).not.toHaveBeenCalled();
+    // An expected outcome, not an error.
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it("returns 503 at the global ceiling, without calling the model", async () => {
@@ -162,6 +174,22 @@ describe("POST /api/chat", () => {
     expect(res.status).toBe(503);
     expect(spy).not.toHaveBeenCalled();
     expect(mockSaveMessages).not.toHaveBeenCalled();
+  });
+
+  it("still logs a real failure in the stream, and sends a calm line instead of its text", async () => {
+    model.current = new MockLanguageModelV4({
+      doStream: async () => {
+        throw new Error("upstream exploded");
+      },
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await POST(post({ chatId: CHAT_ID, message: userMessage("hi") }));
+    const body = await res.text();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(logged).toHaveBeenCalledWith("[chat] stream error", expect.anything());
+    expect(body).toContain("Something went wrong on our side");
+    expect(body).not.toContain("upstream exploded");
+    logged.mockRestore();
   });
 
   it("reserves a turn in the ledger for the caller before the model runs", async () => {
