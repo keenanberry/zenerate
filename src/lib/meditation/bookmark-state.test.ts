@@ -5,6 +5,7 @@ import {
   bookmarkPending,
   bookmarkTooltip,
   canBookmark,
+  forgetBookmarkOverride,
   resetBookmarkOverrides,
   setBookmark,
   setBookmarkOverride,
@@ -85,6 +86,20 @@ describe("shared state", () => {
     setBookmarkPending("m1", false);
     expect(bookmarkPending("m1")).toBe(false);
     expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it("forgets one meditation's change, leaving the others", () => {
+    resetBookmarkOverrides();
+    setBookmarkOverride("m1", true);
+    setBookmarkOverride("m2", true);
+    const listener = vi.fn();
+    const unsubscribe = subscribeBookmarks(listener);
+    forgetBookmarkOverride("m1");
+    forgetBookmarkOverride("m1");
+    expect(bookmarkOverride("m1")).toBeUndefined();
+    expect(bookmarkOverride("m2")).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
 

@@ -5,6 +5,7 @@ import {
   signInHref,
   signInHrefFor,
   withBookmarkIntent,
+  withoutBookmarkIntent,
 } from "./return-to";
 import { safeNextPath } from "./redirect";
 
@@ -49,6 +50,18 @@ describe("bookmark intent", () => {
   it("is absent, or ignored when it is not a meditation id", () => {
     expect(bookmarkIntent("/library")).toBeNull();
     expect(bookmarkIntent("/discover?bookmark=%3Cscript%3E")).toBeNull();
+  });
+});
+
+describe("withoutBookmarkIntent", () => {
+  it("drops the intent and keeps the rest of the query", () => {
+    expect(withoutBookmarkIntent(`/discover?q=sleep&bookmark=${ID}`)).toBe("/discover?q=sleep");
+    expect(withoutBookmarkIntent(`/meditation/${ID}?bookmark=${ID}`)).toBe(`/meditation/${ID}`);
+  });
+
+  it("leaves a path with no intent as it is", () => {
+    expect(withoutBookmarkIntent("/discover?q=a%20b")).toBe("/discover?q=a%20b");
+    expect(withoutBookmarkIntent("/library")).toBe("/library");
   });
 });
 

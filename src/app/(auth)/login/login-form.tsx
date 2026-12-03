@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { resetBookmarkOverrides } from "@/lib/meditation/bookmark-state";
+import { withoutBookmarkIntent } from "@/lib/auth/return-to";
 import { AuthCard } from "@/components/auth-card";
 import { GoogleMark } from "@/components/google-mark";
 import { Button } from "@/components/ui/button";
@@ -91,10 +92,12 @@ export function LoginForm({
   // The steps' entries stay in history after signing in, and router.replace
   // only replaces the last, so Back from where sign-in lands restores this
   // page from the router's cache, past the proxy that sends a signed-in
-  // visitor on. Send them on from here too, to the same place.
+  // visitor on. Send them on from here too, to the same place, but without a
+  // bookmark intent: that bookmark was saved when they signed in, and may have
+  // been removed since.
   const sendOnIfSignedIn = useEffectEvent(async () => {
     const { data } = await supabase.auth.getUser();
-    if (data.user) router.replace(next);
+    if (data.user) router.replace(withoutBookmarkIntent(next));
   });
   useEffect(() => {
     void sendOnIfSignedIn();

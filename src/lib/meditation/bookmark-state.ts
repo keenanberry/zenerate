@@ -77,6 +77,12 @@ export function setBookmarkOverride(meditationId: string, bookmarked: boolean): 
   notify();
 }
 
+/** Forgets what this tab set for the meditation, so its controls show the server's state again. */
+export function forgetBookmarkOverride(meditationId: string): void {
+  if (!changed.delete(meditationId)) return;
+  notify();
+}
+
 /**
  * Whether a save or remove for the meditation is on its way. Shared, so a
  * second control for the same meditation (Popular and Picked for you) waits

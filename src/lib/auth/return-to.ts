@@ -51,6 +51,18 @@ export function bookmarkIntent(next: string): string | null {
 }
 
 /**
+ * `path` without its bookmark intent. Where a signed-in visitor is sent on from
+ * /login without signing in (Back from where sign-in landed), the bookmark was
+ * already saved, and may since have been removed: it must not be saved again.
+ */
+export function withoutBookmarkIntent(path: string): string {
+  const url = new URL(path, "http://x");
+  if (!url.searchParams.has(BOOKMARK_INTENT)) return path;
+  url.searchParams.delete(BOOKMARK_INTENT);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
  * Acts on a bookmark intent in the current URL, once: drops the parameter
  * with `replace` first (so a reload, or this running again before the save
  * returns, finds nothing to do), then saves. Saving is a PUT, idempotent, so

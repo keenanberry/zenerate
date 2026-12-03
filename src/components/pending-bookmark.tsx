@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { applyBookmarkIntent } from "@/lib/auth/return-to";
 import {
   bookmarkPending,
+  forgetBookmarkOverride,
   setBookmark,
   setBookmarkOverride,
   setBookmarkPending,
@@ -37,7 +38,8 @@ export function PendingBookmark() {
             router.refresh();
             return;
           }
-          setBookmarkOverride(meditationId, false);
+          // Not "unsaved": it may have been saved before. The page's own state stands.
+          forgetBookmarkOverride(meditationId);
           toast.error("Couldn't save for later");
         });
       },
