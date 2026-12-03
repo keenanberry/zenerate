@@ -35,7 +35,8 @@ colors:
   lilac: "oklch(0.8957 0.0265 300.2416)"
   ink: "oklch(0.3651 0.0325 287.0807)"
   ink-soft: "oklch(0.5288 0.0375 290.7895)"
-  amethyst: "oklch(0.6104 0.0767 299.7335)"
+  amethyst: "oklch(0.5000 0.0850 299.7335)"
+  amethyst-soft: "oklch(0.6104 0.0767 299.7335)"
   rose: "oklch(0.7889 0.0802 359.9375)"
   rose-ink: "oklch(0.3394 0.0441 1.7583)"
   ember-light: "oklch(0.6332 0.1578 22.6734)"
@@ -212,14 +213,17 @@ A single violet hue family at low chroma, with one rose note reserved for the si
 ### Primary
 - **Amethyst Glow** (`oklch(0.7058 0.0777 302.0489)`): the primary action colour in dark;
   buttons, focus rings, the waveform cursor, active states. Light counterpart is
-  **Amethyst** (`oklch(0.6104 0.0767 299.7335)`).
+  **Amethyst** (`oklch(0.5000 0.0850 299.7335)`), darkened from the stock theme so the
+  Paper-white label on a primary button meets AA: 5.8:1 on the fill and 4.6:1 at the
+  90% hover fill. Light's player gradient and `--chart-1` keep the softer
+  **Amethyst Soft** (`oklch(0.6104 0.0767 299.7335)`), which carries no text.
 
 ### Secondary
 - **Rose Quartz** (`oklch(0.8391 0.0692 2.6681)`): the rose. In dark it ships as
   `--accent-foreground` (and `--chart-2`): a hover text colour on ghost buttons. Its light
   counterpart, **Rose** (`oklch(0.7889 0.0802 359.9375)`), ships as `--accent`. Because
   the two themes put the rose in different tokens, the player gradient has its own pair in
-  both blocks: `--gradient-start` (Amethyst Glow in dark, Amethyst in light) and
+  both blocks: `--gradient-start` (Amethyst Glow in dark, Amethyst Soft in light) and
   `--gradient-end` (Rose Quartz in dark, Rose in light), with `--gradient-foreground`
   (Midnight in both) for the icon on top. Nothing but the player reads them.
 - **Violet Shadow** (`oklch(0.4604 0.0472 295.5578)`): secondary fills, badges, the
