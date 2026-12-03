@@ -154,8 +154,12 @@ function MessagePart({
       return part.text.trim() ? (
         <p className="wrap-break-word whitespace-pre-wrap">{part.text}</p>
       ) : null;
-    case "tool-writeScript":
-      return <DraftChip draft={drafts.get(part.toolCallId)} details={details} live={live} />;
+    case "tool-writeScript": {
+      const draft = drafts.get(part.toolCallId);
+      // A write a later one in the same message replaced draws nothing.
+      if (!draft && part.state !== "output-error") return null;
+      return <DraftChip draft={draft} details={details} live={live} />;
+    }
     case "tool-setDetails":
       return part.state === "output-available" ? (
         <p className="text-sm text-muted-foreground">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -12,12 +12,12 @@ import { GoogleMark } from "@/components/google-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { stepFromState, stepState, type Step } from "./login-steps";
 
 const CODE_LENGTH = 6;
 const GOOGLE_UNAVAILABLE =
   "Google sign-in isn't available right now. Continue with email instead.";
 
-type Step = "start" | "code" | "password";
 type Busy = "google" | "email" | "code" | "resend" | "password" | null;
 
 /** Whether this Supabase project has the Google provider switched on. */
@@ -58,13 +58,32 @@ export function LoginForm({
   const router = useRouter();
   const supabase = createClient();
 
-  function goTo(nextStep: Step) {
+  function show(nextStep: Step) {
     setStep(nextStep);
     setCodeRejected(false);
     setError(null);
     setNotice(null);
     setCode("");
   }
+
+  /** Move to a step as a history entry, so Back and Forward walk the steps. */
+  function goTo(nextStep: Step) {
+    if (nextStep !== step) {
+      window.history.pushState(stepState(window.history.state, nextStep), "");
+    }
+    show(nextStep);
+  }
+
+  // Back and Forward between the steps' entries. The email is read when the
+  // entry is shown: a code step needs the address its code went to.
+  const onPopState = useEffectEvent((e: PopStateEvent) => {
+    setBusy(null);
+    show(stepFromState(e.state, email));
+  });
+  useEffect(() => {
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   function signedIn() {
     resetBookmarkOverrides();

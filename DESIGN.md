@@ -370,7 +370,7 @@ every other content type narrows itself inside the shell:
 The navigation is a single 64px top bar with the lowercase wordmark on the left. One
 component (`src/components/nav.tsx`) renders it in two variants. The landing page and the
 legal layout use `"site"` (task 22) at every width, signed in or out: section links beside
-the wordmark (icons only below `sm`), and theme toggle plus account and sign-in/out on the
+the wordmark (icons only below `sm` when signed in; signed out, Discover and Sign in keep their labels at every width), and theme toggle plus account and sign-in/out on the
 right. The in-app shell (`src/app/(app)/layout.tsx`) uses `"app"`, which is the same bar
 for a signed-out visitor; signed in, there is no top bar below `md` (as in Apple Music),
 and from `md` the bar is the wordmark with labelled Library, Create and Discover on the

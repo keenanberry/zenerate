@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { avatarPublicBase } from "./avatar";
 import { changeAvatar, removeAvatar, type AvatarDeps } from "./avatar-flow";
 import type { Profile } from "./profile";
+import { OFFLINE } from "./form";
 import { AvatarError } from "./resize-avatar";
 
 const USER = "11111111-1111-1111-1111-111111111111";
@@ -91,8 +92,20 @@ describe("changeAvatar", () => {
   });
 
   it("a failed save removes the photo just uploaded and keeps the old one", async () => {
-    const { deps, calls } = setup({ save: { ok: false, error: "Couldn't save your profile" } });
-    expect(await changeAvatar(file, OLD_OWN, deps)).toEqual({ ok: false, error: "Couldn't save your profile" });
+    const { deps, calls } = setup({
+      save: { ok: false, error: "Invalid URL; Avatar must be an https:// URL" },
+    });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The API's validation text is for the console; the person gets a sentence.
+    expect(await changeAvatar(file, OLD_OWN, deps)).toEqual({
+      ok: false,
+      error: "Couldn't save that photo. Try again in a moment.",
+    });
+    expect(spy).toHaveBeenCalledWith(
+      "Could not save the profile photo:",
+      "Invalid URL; Avatar must be an https:// URL",
+    );
+    spy.mockRestore();
     expect(calls).toEqual([`upload ${USER}/new.webp`, `save ${BASE}${USER}/new.webp`, `remove ${USER}/new.webp`]);
   });
 
@@ -128,8 +141,9 @@ describe("removeAvatar", () => {
   });
 
   it("a failed save keeps the photo, file and all", async () => {
-    const { deps, remove } = setup({ save: { ok: false, error: "Couldn't save your profile" } });
-    expect(await removeAvatar(OLD_OWN, deps)).toEqual({ ok: false, error: "Couldn't save your profile" });
+    const { deps, remove } = setup({ save: { ok: false, error: OFFLINE } });
+    // A connection failure is already a sentence, and says what to do.
+    expect(await removeAvatar(OLD_OWN, deps)).toEqual({ ok: false, error: OFFLINE });
     expect(remove).not.toHaveBeenCalled();
   });
 });

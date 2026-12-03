@@ -38,39 +38,53 @@ function isWriteScript(part: StudioPart): part is WriteScriptPart {
 }
 
 /**
- * Every draft in the conversation, oldest first. A call that failed
- * (`output-error`, say the server refused during a render) saved nothing, so
- * it gets no number and never reaches the canvas.
+ * Every draft in the conversation, oldest first: one per assistant message.
+ * A call that failed (`output-error`, say the server refused during a render)
+ * saved nothing, so it gets no number and never reaches the canvas.
+ *
+ * A message can write more than once: writeScript asks for one rewrite when
+ * the first write misses its length or pacing (src/lib/chat/tools.ts), and
+ * the agent fixes malformed markers the same way. The person made one
+ * request, so they see one draft: the message's last write stands for it,
+ * and the writes it replaced get no number and no chip.
  */
 export function collectDrafts(messages: StudioUIMessage[]): Draft[] {
   const drafts: Draft[] = [];
   for (const message of messages) {
     if (message.role !== "assistant") continue;
-    for (const part of message.parts) {
-      if (!isWriteScript(part) || part.state === "output-error") continue;
-      if (part.state === "approval-requested" || part.state === "approval-responded") continue;
-      if (part.state === "output-denied") continue;
-      const streaming = part.state === "input-streaming";
-      const raw = part.input?.script ?? "";
-      const output = part.state === "output-available" ? part.output : null;
-      drafts.push({
-        toolCallId: part.toolCallId,
-        number: drafts.length + 1,
-        script: streaming ? trimPartialLine(raw) : raw,
-        durationMinutes: part.input?.durationMinutes ?? null,
-        saved: output !== null,
-        streaming,
-        estimate: output
-          ? {
-              estimatedSeconds: output.estimatedSeconds,
-              targetSeconds: output.targetSeconds,
-              withinTarget: output.withinTarget,
-            }
-          : null,
-      });
-    }
+    const part = message.parts.findLast(isDraftWrite);
+    if (!part) continue;
+    const streaming = part.state === "input-streaming";
+    const raw = part.input?.script ?? "";
+    const output = part.state === "output-available" ? part.output : null;
+    drafts.push({
+      toolCallId: part.toolCallId,
+      number: drafts.length + 1,
+      script: streaming ? trimPartialLine(raw) : raw,
+      durationMinutes: part.input?.durationMinutes ?? null,
+      saved: output !== null,
+      streaming,
+      estimate: output
+        ? {
+            estimatedSeconds: output.estimatedSeconds,
+            targetSeconds: output.targetSeconds,
+            withinTarget: output.withinTarget,
+          }
+        : null,
+    });
   }
   return drafts;
+}
+
+/** A writeScript that saved, or still may: the ones that count as a draft. */
+function isDraftWrite(part: StudioPart): part is WriteScriptPart {
+  if (!isWriteScript(part)) return false;
+  return (
+    part.state !== "output-error" &&
+    part.state !== "approval-requested" &&
+    part.state !== "approval-responded" &&
+    part.state !== "output-denied"
+  );
 }
 
 /** The title and tags from the newest `setDetails` that ran. */

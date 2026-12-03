@@ -15,10 +15,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import Link from "next/link";
 import { TagPill } from "@/components/tag-pills";
 import { discoverHref } from "@/lib/meditation/discover";
-import { updateMeditation, updateMeditationDetails } from "@/lib/meditation/actions";
+import { updateMeditationDetails } from "@/lib/meditation/actions";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { FavoriteButton } from "@/components/favorite-button";
 import { useMeditationPage } from "@/components/meditation-page";
+import { useVisibility } from "@/components/use-visibility";
 import { MeditationMenu, type MeditationMenuProps } from "@/components/meditation-menu";
 import { RatingSummary } from "@/components/rating-summary";
 import type { RatingStats } from "@/lib/meditation/ratings";
@@ -144,28 +145,6 @@ export function MeditationDetails({
       )}
     </div>
   );
-}
-
-/** The owner's Public/Private, optimistic; null for anyone else. */
-function useVisibility(meditationId: string, initial: boolean | null) {
-  const [isPublic, setIsPublic] = useState(initial);
-  const [isPending, startTransition] = useTransition();
-  if (isPublic === null) return null;
-
-  function toggle() {
-    const previous = isPublic;
-    setIsPublic(!previous);
-    startTransition(async () => {
-      try {
-        await updateMeditation(meditationId, { is_public: !previous });
-      } catch {
-        setIsPublic(previous);
-        toast.error("Couldn't update visibility");
-      }
-    });
-  }
-
-  return { isPublic, isPending, toggle };
 }
 
 /**

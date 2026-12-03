@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { CollectionListView } from "@/components/collection-list-view";
 import { LibraryEmptyState, LibrarySubpage } from "@/components/library/library-subpage";
 import { LibraryViewToggle } from "@/components/library/library-view-toggle";
@@ -23,10 +25,10 @@ export default async function CollectionsPage() {
         toolbar={collections.length > 0 && <LibraryViewToggle />}
       >
         {collections.length === 0 ? (
-          <LibraryEmptyState message="No collections yet.">
-            <p className="text-xs text-muted-foreground">
-              Create collections from any meditation detail page.
-            </p>
+          <LibraryEmptyState message="No collections yet. To start one, open a meditation and choose Add to collection from its … menu.">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/discover">Browse Discover</Link>
+            </Button>
           </LibraryEmptyState>
         ) : (
           <CollectionListView collections={collections} />

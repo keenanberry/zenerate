@@ -34,6 +34,9 @@ describe("Nav", () => {
     expect(html).toContain('href="/discover"');
     expect(html).toContain('href="/login"');
     expect(html).toContain("Toggle theme");
+    // Labelled at every width on a phone, not icons with sr-only names.
+    expect(html).toMatch(/href="\/discover"[^>]*>.*?<span>Discover<\/span><\/a>/);
+    expect(html).toMatch(/href="\/login"[^>]*>.*?Sign in<\/a>/);
   });
 
   it("site, signed in: the full bar at every width", () => {

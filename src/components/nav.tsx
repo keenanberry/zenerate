@@ -77,9 +77,11 @@ export function Nav({
                 >
                   <Link href={item.href} aria-current={current ? "page" : undefined}>
                     <item.icon className="h-4 w-4" aria-hidden />
-                    {/* Icons only below sm; the label stays for screen readers.
-                        The app shell's bar shows from md only, labelled. */}
-                    <span className={appShell ? undefined : "sr-only sm:not-sr-only"}>
+                    {/* Signed in, the site bar's sections are icons only below
+                        sm, the label kept for screen readers; signed out there
+                        is only Discover, so it keeps its label. The app
+                        shell's bar shows from md only, labelled. */}
+                    <span className={appShell || !isSignedIn ? undefined : "sr-only sm:not-sr-only"}>
                       {item.label}
                     </span>
                   </Link>
@@ -120,7 +122,7 @@ export function Nav({
               <Button asChild variant="ghost" size="sm" className="gap-2">
                 <Link href="/login">
                   <LogIn className="h-4 w-4" aria-hidden />
-                  <span className="sr-only sm:not-sr-only">Sign in</span>
+                  Sign in
                 </Link>
               </Button>
             )}
