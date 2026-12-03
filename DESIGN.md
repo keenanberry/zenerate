@@ -519,7 +519,9 @@ texture in the interface and it stays unadorned.
   filled pills per row outweighed the title and read as a to-do app.
 - **Bylines (card ZEN-29).** On someone else's public meditation whose author has a
   public profile, the author's name leads the meta line as plain Dusk text, `Name · Tag ·
-  10 min`: on Bookmarks rows, Discover's shelves and results, and the meditation page.
+  10 min`: on Bookmarks rows, Discover's results, and the meditation page. On a Discover
+  shelf card, too narrow for that, the meta line stays `Tag · 10 min` and the name takes
+  its own truncated line under it, at the same size; a card without one reserves no line.
   Never on the viewer's own meditation, and no avatar or bio beside it.
 
 ### Track Rows

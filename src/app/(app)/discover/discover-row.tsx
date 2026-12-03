@@ -5,11 +5,9 @@ import { hasRatings } from "@/lib/meditation/rating-display";
 import { metaLine } from "@/lib/meditation/meta";
 import type { MeditationWithMeta } from "@/lib/meditation/types";
 
-/**
- * Who made it, the tag and the length; a shelf is not about when it was made.
- */
-function meta(m: MeditationWithMeta, byline?: string) {
-  return [byline, metaLine({ tags: m.tags, settings: m.settings })].filter(Boolean).join(" · ");
+/** The tag and the length; a shelf is not about when it was made. */
+function meta(m: MeditationWithMeta) {
+  return metaLine({ tags: m.tags, settings: m.settings });
 }
 
 /**
@@ -65,11 +63,17 @@ export function DiscoverRow({
                 <p className="line-clamp-2 font-serif text-base font-medium leading-snug group-hover:text-accent-foreground">
                   {m.title}
                 </p>
-                {(meta(m, bylines[m.id]) || hasRatings(m.rating)) && (
+                {(meta(m) || hasRatings(m.rating)) && (
                   <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                    <span className="min-w-0 truncate">{meta(m, bylines[m.id])}</span>
+                    <span className="min-w-0 truncate">{meta(m)}</span>
                     <RatingSummary stats={m.rating} className="shrink-0" />
                   </p>
+                )}
+                {/* The author on a line of their own: a shelf card is too
+                    narrow to lead the meta line with a name, which would
+                    truncate the tag and length away (ZEN-29). */}
+                {bylines[m.id] && (
+                  <p className="truncate text-xs text-muted-foreground">{bylines[m.id]}</p>
                 )}
               </div>
             </Link>
