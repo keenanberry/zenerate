@@ -57,7 +57,7 @@ function RecentTile({ item }: { item: RecentItem }) {
   return (
     <Link
       href={`/meditation/${item.id}`}
-      className="group block space-y-3 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group block space-y-3 rounded-md outline-none tap-highlight-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {/* Drawn at the column's widest and scaled to fit it, as MeditationCard
           does: about 296px, in the two-column grid just below sm, so a photo
@@ -68,7 +68,7 @@ function RecentTile({ item }: { item: RecentItem }) {
         title={item.title}
         size={296}
         coverUrl={item.cover_url}
-        className="h-auto w-full motion-safe:transition-opacity group-hover:opacity-90"
+        className="h-auto w-full group-hover:opacity-90 group-active:opacity-75 motion-safe:transition-opacity motion-safe:duration-75"
       />
       <span className="block space-y-1">
         <span className="line-clamp-2 font-serif text-base leading-snug font-medium group-hover:text-accent-foreground">

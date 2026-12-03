@@ -10,12 +10,12 @@ interface CollectionCardProps {
 /** A collection in the grid: a playlist, not a dashboard card: artwork, then the name and count (task 54). */
 export function CollectionCard({ collection }: CollectionCardProps) {
   return (
-    <div className="group relative space-y-3">
+    <div className="group relative space-y-3 tap-highlight-none">
       <Link
         href={`/collections/${collection.id}`}
         tabIndex={-1}
         aria-hidden
-        className="block motion-safe:transition-opacity hover:opacity-90"
+        className="block group-has-[a:active]:opacity-75 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
       >
         <CollectionArtwork id={collection.id} covers={collection.covers ?? []} size={240} />
       </Link>

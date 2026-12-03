@@ -43,12 +43,12 @@ export function MeditationCard({
     .join(" · ");
 
   return (
-    <div className="group relative space-y-3">
+    <div className="group relative space-y-3 tap-highlight-none">
       <Link
         href={href}
         tabIndex={-1}
         aria-hidden
-        className="block motion-safe:transition-opacity hover:opacity-90"
+        className="block group-has-[a:active]:opacity-75 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
       >
         {/* Drawn at the column's widest and scaled to fit it: about 314px, in
             the three-column grid just below lg (sm:grid-cols-3 in max-w-5xl),

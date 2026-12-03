@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ParentLink } from "@/components/parent-link";
+import { Skeleton } from "@/components/skeleton";
 import {
   backTarget,
   isPending,
@@ -142,4 +143,22 @@ export function MeditationParentLink({
       {target.label}
     </ParentLink>
   );
+}
+
+/**
+ * The parent link in a meditation's loading state: the place it was opened
+ * from, read from the record without touching it (the page's own link tags
+ * history once it arrives). With no record the owner/Discover rule needs the
+ * meditation, which is still on its way, so the label pulses instead.
+ */
+export function MeditationParentLinkPreview() {
+  const { id } = useParams<{ id: string }>();
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => readRaw(session()),
+    () => null,
+  );
+  const origin = useMemo(() => parseBackOrigin(raw, id), [raw, id]);
+  if (!origin) return <Skeleton className="h-4 w-20" />;
+  return <ParentLink href={origin.href}>{origin.label}</ParentLink>;
 }

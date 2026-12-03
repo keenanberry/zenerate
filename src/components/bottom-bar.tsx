@@ -46,7 +46,7 @@ export function BottomBar() {
                 href={tab.href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "flex flex-1 flex-col items-center justify-center gap-1 rounded-md text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-safe:transition-colors",
+                  "my-1.5 flex flex-1 flex-col items-center justify-center gap-1 rounded-md text-xs font-medium outline-none tap-highlight-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-card-hover motion-safe:transition-colors motion-safe:duration-75",
                   current ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
