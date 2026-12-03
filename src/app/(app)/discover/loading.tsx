@@ -1,12 +1,19 @@
 import { ChevronDown, Search } from "lucide-react";
-import { AvatarSkeleton, LoadingStatus, ShelvesSkeleton } from "@/components/skeleton";
+import {
+  AvatarSkeleton,
+  LoadingStatus,
+  ResultsSkeleton,
+  ShelvesSkeleton,
+} from "@/components/skeleton";
 import { CategoryGrid } from "./category-grid";
+import { DiscoverLoadingBody } from "./loading-body";
 
 /**
  * Discover the moment it is tapped: the title, the search bar and the
  * category tiles are the page's own (none of them waits on data); only the
- * shelves pulse. The search bar is drawn, not live: text typed into it would
- * be lost when the page replaces it, so it takes no focus until then.
+ * shelves pulse. Opened with filters, it pulses the results instead. The
+ * search bar is drawn, not live: text typed into it would be lost when the
+ * page replaces it, so it takes no focus until then.
  */
 export default function DiscoverLoading() {
   return (
@@ -24,8 +31,15 @@ export default function DiscoverLoading() {
         </div>
         <SearchOutline />
       </div>
-      <CategoryGrid />
-      <ShelvesSkeleton />
+      <DiscoverLoadingBody
+        browse={
+          <>
+            <CategoryGrid />
+            <ShelvesSkeleton />
+          </>
+        }
+        results={<ResultsSkeleton />}
+      />
     </div>
   );
 }

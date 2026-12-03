@@ -6,6 +6,10 @@ import { AvatarSkeleton, LoadingStatus, Skeleton, SkeletonText } from "@/compone
  * Create the moment its tab is tapped: the question and the field are the
  * page's own; the Recent drafts pulse. The field is drawn, not live: text
  * typed into it would be lost when the page replaces it.
+ *
+ * It sits in the `(start)` group with the page, not beside `[chatId]`: a
+ * prefetch stops at the first loading state in the new part of the tree, so
+ * here it would stand in for the studio opened from a meditation's menu.
  */
 export default function CreateLoading() {
   return (

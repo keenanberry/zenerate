@@ -13,6 +13,10 @@ import {
  * the page's own, ready to tap; their counts, the avatar and Recently played
  * pulse in their places. The install card is decided as the page decides
  * it (headers and a cookie, no data), so it is already where it will be.
+ *
+ * It sits in the `(home)` group with the page, not beside the places'
+ * folders: a prefetch stops at the first loading state in the new part of
+ * the tree, so here it would stand in for Favorites or Collections too.
  */
 export default async function LibraryLoading() {
   const install = await installCardState();

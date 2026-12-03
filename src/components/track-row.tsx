@@ -63,7 +63,7 @@ export function TrackRow({
   return (
     <div
       className={cn(
-        "group relative -mx-2 flex items-center gap-4 rounded-md px-2 tap-highlight-none sm:mx-0 sm:hover:bg-muted/50 has-[>div>a:active]:bg-card-hover motion-safe:transition-colors motion-safe:duration-75",
+        "group relative -mx-2 flex items-center gap-4 rounded-md px-2 sm:mx-0 sm:hover:bg-muted/50 has-[>div>a:active]:bg-card-hover motion-safe:transition-colors motion-safe:duration-75",
         playing && "sm:bg-primary/5",
       )}
     >
@@ -82,7 +82,7 @@ export function TrackRow({
         <Link
           href={`/meditation/${m.id}`}
           // Stretched over the whole row, cover included.
-          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md py-3 outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md py-3 outline-none tap-highlight-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
         >
           <span className="flex min-w-0 items-center gap-2">
             <span

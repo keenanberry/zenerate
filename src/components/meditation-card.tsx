@@ -43,12 +43,12 @@ export function MeditationCard({
     .join(" · ");
 
   return (
-    <div className="group relative space-y-3 tap-highlight-none">
+    <div className="group relative space-y-3">
       <Link
         href={href}
         tabIndex={-1}
         aria-hidden
-        className="block group-has-[a:active]:opacity-75 group-has-[a:active]:duration-0 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
+        className="block tap-highlight-none group-has-[a:active]:opacity-75 group-has-[a:active]:duration-0 hover:opacity-90 motion-safe:transition-opacity motion-safe:duration-75"
       >
         {/* Drawn at the column's widest and scaled to fit it: about 314px, in
             the three-column grid just below lg (sm:grid-cols-3 in max-w-5xl),
@@ -65,7 +65,7 @@ export function MeditationCard({
       <div className="flex items-start gap-2">
         <Link
           href={href}
-          className="min-w-0 flex-1 space-y-1 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="min-w-0 flex-1 space-y-1 rounded-md outline-none tap-highlight-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <p className="line-clamp-2 font-serif text-base leading-snug font-medium group-hover:text-accent-foreground">
             {meditation.title}

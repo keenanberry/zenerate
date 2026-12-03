@@ -963,6 +963,21 @@ button.
 Sonner, bottom-right, themed through the `Toaster` wrapper. Used for every mutation
 result; add-to-collection has real rollback.
 
+### Pressed and Loading States
+A tap shows at once, before the server answers:
+- **Pressed:** track, collection and Library place rows and the bottom bar's tabs light to
+  `--card-hover` under a finger (`active:`, 75ms under `motion-safe:`). A photo tile (a
+  shelf card, a category tile, a grid cover) dims to 75% instead, since a fill cannot
+  show under art: at once on press, fading back over 75ms. No ripple, no scale.
+  `ActiveStates` in the root layout is what lets iOS show `:active`, and
+  `tap-highlight-none` on the pressed link keeps iOS's grey flash from doubling it.
+- **Loading:** each page has a `loading.tsx` that draws the page's static parts (title,
+  places, search bar, composer) and pulses only what waits on data, at the loaded page's
+  sizes, so nothing moves when it arrives. The pulse is Hush at half strength
+  (`src/components/skeleton.tsx`), `aria-hidden`, under `motion-safe:`; one `role="status"`
+  says "Loading". A loading state has no other page below its folder: a prefetch stops at
+  the first one, so an index page with siblings keeps its loading in a route group.
+
 ## Do's and Don'ts
 
 ### Do:
