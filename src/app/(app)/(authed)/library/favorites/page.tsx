@@ -22,7 +22,7 @@ export default async function FavoritesPage() {
         toolbar={meditations.length > 0 && <LibraryViewToggle />}
       >
         {meditations.length === 0 ? (
-          <LibraryEmptyState message="No favorites yet.">
+          <LibraryEmptyState message="No favorites yet. Open a meditation and tap the heart by its title to keep it here.">
             <Button asChild variant="outline" size="sm">
               <Link href="/discover">Browse Discover</Link>
             </Button>

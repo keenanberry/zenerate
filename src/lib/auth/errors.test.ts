@@ -23,6 +23,21 @@ describe("authErrorMessage", () => {
     expect(authErrorMessage(error)).toMatch(/Too many codes/);
   });
 
+  it("says how long until a new code can be sent, when Supabase says", () => {
+    const error = {
+      code: "over_email_send_rate_limit",
+      status: 429,
+      message: "For security purposes, you can only request this after 47 seconds.",
+    };
+    expect(authErrorMessage(error)).toBe(
+      "A new code can be sent in 47 seconds. Use the last one, or wait and try again.",
+    );
+    expect(authErrorMessage({ status: 429, message: "only request this after 1 second" })).toMatch(
+      /in 1 second\./,
+    );
+    expect(authErrorMessage(error)).not.toMatch(/few minutes/);
+  });
+
   it("never shows Supabase's own message", () => {
     const message = authErrorMessage({ code: "unexpected_failure", message: "Database error" });
     expect(message).not.toContain("Database");

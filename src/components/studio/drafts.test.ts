@@ -59,6 +59,9 @@ describe("collectDrafts", () => {
           input: { durationMinutes: 10, script: "Refused." },
           errorText: "busy",
         },
+      ]),
+      { id: "u2", role: "user", parts: [{ type: "text", text: "longer" }] },
+      assistant([
         {
           type: "tool-writeScript",
           toolCallId: "t3",
@@ -76,6 +79,47 @@ describe("collectDrafts", () => {
     expect(drafts[0].estimate).toEqual({ estimatedSeconds: 540, targetSeconds: 600, withinTarget: true });
     // A streaming draft is never saved, and its cut-off marker is held back.
     expect(drafts[1]).toMatchObject({ saved: false, streaming: true, script: "Two.", estimate: null });
+  });
+
+  it("draws one draft for a message that wrote twice, the last write", () => {
+    // writeScript asked for a rewrite (length or pacing): one request, one draft.
+    const first = {
+      type: "tool-writeScript" as const,
+      toolCallId: "t1",
+      state: "output-available" as const,
+      input: { durationMinutes: 10, script: "Long." },
+      output: { ...output, withinTarget: false, issues: ["Runs 14 min"], rewriteAsked: true },
+    };
+    const rewriting = collectDrafts([
+      assistant([
+        first,
+        { type: "text", text: "Tightening the silences." },
+        { type: "tool-writeScript", toolCallId: "t2", state: "input-streaming", input: undefined },
+      ]),
+    ]);
+    expect(rewriting.map((d) => [d.toolCallId, d.number, d.streaming])).toEqual([["t2", 1, true]]);
+
+    const done = collectDrafts([
+      assistant([
+        first,
+        {
+          type: "tool-writeScript",
+          toolCallId: "t2",
+          state: "output-available",
+          input: { durationMinutes: 10, script: "Right." },
+          output,
+        },
+        {
+          type: "tool-writeScript",
+          toolCallId: "t3",
+          state: "output-error",
+          input: { durationMinutes: 10, script: "Refused." },
+          errorText: "busy",
+        },
+      ]),
+    ]);
+    // A failed write after it does not replace the saved one.
+    expect(done.map((d) => [d.toolCallId, d.number, d.script])).toEqual([["t2", 1, "Right."]]);
   });
 
   it("copes with a part whose input has not arrived", () => {
