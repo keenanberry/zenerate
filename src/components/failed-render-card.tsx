@@ -3,6 +3,7 @@
 import { AlertCircle, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RenderCapNotice } from "@/components/render-cap-notice";
 import type { FailedRenderOffer } from "@/lib/audio/failed-render";
 
 interface FailedRenderCardProps {
@@ -40,6 +41,10 @@ export function FailedRenderCard({
             {offer?.message ?? "Something went wrong during processing."}
           </p>
         </div>
+        {/* No renders left: the same neutral notice as the Make audio panel. */}
+        {offer?.action === "none" && (
+          <RenderCapNotice limit={offer.cap.limit} resetsAt={offer.cap.resetsAt} />
+        )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {offer && offer.action !== "none" && (
           <Button

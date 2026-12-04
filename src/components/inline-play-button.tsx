@@ -88,7 +88,7 @@ export function InlinePlayButton({
       ? "Audio is being generated…"
       : status === "failed"
         ? "Audio generation failed"
-        : "Generate audio first";
+        : "Make the audio first";
 
   const iconSize = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
   const btnSize = size === "sm" ? "h-7 w-7" : "h-8 w-8";

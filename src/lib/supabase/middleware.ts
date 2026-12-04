@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeNextPath } from "@/lib/auth/redirect";
+import { withoutBookmarkIntent } from "@/lib/auth/return-to";
 
 /**
  * Runs on every matched request (see `src/proxy.ts`): refreshes an expiring session so
@@ -39,7 +40,11 @@ export async function updateSession(request: NextRequest) {
 
   // GET only: a server action posted from /login must reach its handler.
   if (request.method === "GET" && request.nextUrl.pathname === "/login" && signedIn) {
-    const next = safeNextPath(request.nextUrl.searchParams.get("next"), "/library");
+    // Without a bookmark intent: a signed-in visitor reaching /login is not signing
+    // in (Back from where sign-in landed), and that bookmark may have been removed since.
+    const next = withoutBookmarkIntent(
+      safeNextPath(request.nextUrl.searchParams.get("next"), "/library")
+    );
     const url = new URL(next, request.nextUrl);
     // Next reports 127.0.0.1 as localhost, where the session cookie isn't set, so redirect
     // to the host the browser used (as the auth callback does).

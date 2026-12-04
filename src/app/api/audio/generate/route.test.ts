@@ -61,6 +61,7 @@ vi.mock("@/lib/voices/server", () => ({ getVoices: mockVoices }));
 import { POST } from "./route";
 import { AMBIENCES } from "@/lib/meditation/ambience";
 import { DEFAULT_VOICE_ID } from "@/lib/voices/catalog";
+import { isRenderCapResponse } from "@/lib/audio/render-cap";
 
 const USER = "user-1";
 
@@ -114,6 +115,18 @@ describe("POST /api/audio/generate", () => {
     const res = await post({ meditationId: "med-1", voiceId: "voice-a" });
     expect(res.status).toBe(202);
     expect(mockStart).toHaveBeenCalledOnce();
+  });
+
+  it("answers the monthly cap with 429 and its code, without logging it or starting a run", async () => {
+    mockMeditation.mockResolvedValue(meditation({}));
+    mockReserve.mockResolvedValue({ ok: false, reason: "quota_exceeded" });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({ meditationId: "med-1", voiceId: "voice-a" });
+    expect(res.status).toBe(429);
+    expect(isRenderCapResponse(res.status, await res.json())).toBe(true);
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it("saves a chosen ambience with its default volume and hands it to the workflow", async () => {

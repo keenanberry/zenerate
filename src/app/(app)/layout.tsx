@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { getViewer } from "@/lib/profile/viewer";
 import { Nav } from "@/components/nav";
 import { BottomBar } from "@/components/bottom-bar";
 import { SiteFooter } from "@/components/site-footer";
+import { PendingBookmark } from "@/components/pending-bookmark";
 import { initials } from "@/lib/navigation/app-tabs";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +57,12 @@ export default async function AppLayout({
         <SiteFooter />
       </div>
       {user && <BottomBar />}
+      {/* A bookmark tapped signed out, saved now that they are signed in. */}
+      {user && (
+        <Suspense fallback={null}>
+          <PendingBookmark />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,23 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { resetBookmarkOverrides } from "@/lib/meditation/bookmark-state";
+import { withoutBookmarkIntent } from "@/lib/auth/return-to";
 import { AuthCard } from "@/components/auth-card";
 import { GoogleMark } from "@/components/google-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { stepFromState, stepState, type Step } from "./login-steps";
 
 const CODE_LENGTH = 6;
 const GOOGLE_UNAVAILABLE =
   "Google sign-in isn't available right now. Continue with email instead.";
 
-type Step = "start" | "code" | "password";
 type Busy = "google" | "email" | "code" | "resend" | "password" | null;
 
 /** Whether this Supabase project has the Google provider switched on. */
@@ -39,9 +40,12 @@ async function googleEnabled(): Promise<boolean> {
  */
 export function LoginForm({
   next,
+  reason = null,
   initialError,
 }: {
   next: string;
+  /** Why sign-in was asked for (a bookmark tapped signed out), said in place of the welcome line. */
+  reason?: string | null;
   initialError: string | null;
 }) {
   const [step, setStep] = useState<Step>("start");
@@ -58,13 +62,46 @@ export function LoginForm({
   const router = useRouter();
   const supabase = createClient();
 
-  function goTo(nextStep: Step) {
+  function show(nextStep: Step) {
     setStep(nextStep);
     setCodeRejected(false);
     setError(null);
     setNotice(null);
     setCode("");
   }
+
+  /** Move to a step as a history entry, so Back and Forward walk the steps. */
+  function goTo(nextStep: Step) {
+    if (nextStep !== step) {
+      window.history.pushState(stepState(window.history.state, nextStep), "");
+    }
+    show(nextStep);
+  }
+
+  // Back and Forward between the steps' entries. The email is read when the
+  // entry is shown: a code step needs the address its code went to.
+  const onPopState = useEffectEvent((e: PopStateEvent) => {
+    setBusy(null);
+    show(stepFromState(e.state, email));
+  });
+  useEffect(() => {
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // The steps' entries stay in history after signing in, and router.replace
+  // only replaces the last, so Back from where sign-in lands restores this
+  // page from the router's cache, past the proxy that sends a signed-in
+  // visitor on. Send them on from here too, to the same place, but without a
+  // bookmark intent: that bookmark was saved when they signed in, and may have
+  // been removed since.
+  const sendOnIfSignedIn = useEffectEvent(async () => {
+    const { data } = await supabase.auth.getUser();
+    if (data.user) router.replace(withoutBookmarkIntent(next));
+  });
+  useEffect(() => {
+    void sendOnIfSignedIn();
+  }, []);
 
   function signedIn() {
     resetBookmarkOverrides();
@@ -337,7 +374,7 @@ export function LoginForm({
   }
 
   return (
-    <AuthCard title="Welcome" description="Sign in, or create a free account">
+    <AuthCard title="Welcome" description={reason ?? "Sign in, or create a free account"}>
       <div className="space-y-6">
         <Button
           type="button"

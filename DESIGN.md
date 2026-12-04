@@ -370,7 +370,7 @@ every other content type narrows itself inside the shell:
 The navigation is a single 64px top bar with the lowercase wordmark on the left. One
 component (`src/components/nav.tsx`) renders it in two variants. The landing page and the
 legal layout use `"site"` (task 22) at every width, signed in or out: section links beside
-the wordmark (icons only below `sm`), and theme toggle plus account and sign-in/out on the
+the wordmark (icons only below `sm` when signed in; signed out, Discover and Sign in keep their labels at every width), and theme toggle plus account and sign-in/out on the
 right. The in-app shell (`src/app/(app)/layout.tsx`) uses `"app"`, which is the same bar
 for a signed-out visitor; signed in, there is no top bar below `md` (as in Apple Music),
 and from `md` the bar is the wordmark with labelled Library, Create and Discover on the
@@ -517,6 +517,12 @@ texture in the interface and it stays unadorned.
   with one (task 54). A list, a shelf
   or a card names a meditation's first tag in its meta line instead (task 48); two or more
   filled pills per row outweighed the title and read as a to-do app.
+- **Bylines (card ZEN-29).** On someone else's public meditation whose author has a
+  public profile, the author's name leads the meta line as plain Dusk text, `Name · Tag ·
+  10 min`: on Bookmarks rows, Discover's results, and the meditation page. On a Discover
+  shelf card, too narrow for that, the meta line stays `Tag · 10 min` and the name takes
+  its own truncated line under it, at the same size; a card without one reserves no line.
+  Never on the viewer's own meditation, and no avatar or bio beside it.
 
 ### Track Rows
 A meditation in a list (`TrackRow`, in My meditations, Favorites, Bookmarks and a
@@ -906,7 +912,7 @@ the conversation on the left, the script on the right.
   list in place: one row per option, a Primary check on the chosen one, the name with
   the gender in Dusk, the description wrapping to at most two lines, and its own Listen;
   hover and the chosen row take `--card-hover`. One preview plays at a time. The meditation
-  page's Generate Audio panel uses the same rows (`src/components/audio-choices.tsx`).
+  page's Make the audio panel uses the same rows (`src/components/audio-choices.tsx`).
   The chat scrolls the card's top into view when it appears, not its bottom.
 - **Starting a render:** the Make audio button stays at full strength with a spinner and
   "Starting…" while the request runs (`aria-busy`, no pointer events); `disabled` would
@@ -927,9 +933,19 @@ the conversation on the left, the script on the right.
   with a spinner while it streams and "Script updated" after, and tapping it opens the
   sheet.
 - **Errors:** inline at the end of the conversation, in a 12px-radius block on a 10% Ember
-  fill with a 30% Ember border and a "Try again" outline button, for a 429 and a broken
-  stream alike. A reload that lands while a reply is still being written shows a Card
+  fill with a 30% Ember border and a "Try again" outline button, for a broken stream or a
+  busy studio. A reload that lands while a reply is still being written shows a Card
   saying so, with a Reload button.
+- **Limits are not errors.** Reaching a cap is an expected outcome, so it never takes
+  Ember. The daily chat ceiling is a Card with a Dusk clock icon, "You've reached
+  today's message limit." and, in Dusk, when more can be sent; no Try again. When the
+  latest script has no audio card yet, the notice offers a primary "Make the audio" that
+  opens the audio card in place, since the quick reply is itself a chat message. The
+  monthly render cap is a Hairline-bordered 8px-radius notice with a Dusk calendar icon,
+  on the studio's card and the meditation page's panel alike (`RenderCapNotice`). Both
+  surfaces name the action **Make audio** and the unit a **render**.
+- **A failed render:** the audio card is the source of truth. The agent's "your audio
+  is on its way" after a started card is hidden once the card shows the render failed.
 
 ### Sign-in
 `/login` (task 57) is one 28rem `AuthCard` for signing in and signing up, in three steps
@@ -962,6 +978,21 @@ button.
 ### Toasts
 Sonner, bottom-right, themed through the `Toaster` wrapper. Used for every mutation
 result; add-to-collection has real rollback.
+
+### Pressed and Loading States
+A tap shows at once, before the server answers:
+- **Pressed:** track, collection and Library place rows and the bottom bar's tabs light to
+  `--card-hover` under a finger (`active:`, 75ms under `motion-safe:`). A photo tile (a
+  shelf card, a category tile, a grid cover) dims to 75% instead, since a fill cannot
+  show under art: at once on press, fading back over 75ms. No ripple, no scale.
+  `ActiveStates` in the root layout is what lets iOS show `:active`, and
+  `tap-highlight-none` on the pressed link keeps iOS's grey flash from doubling it.
+- **Loading:** each page has a `loading.tsx` that draws the page's static parts (title,
+  places, search bar, composer) and pulses only what waits on data, at the loaded page's
+  sizes, so nothing moves when it arrives. The pulse is Hush at half strength
+  (`src/components/skeleton.tsx`), `aria-hidden`, under `motion-safe:`; one `role="status"`
+  says "Loading". A loading state has no other page below its folder: a prefetch stops at
+  the first one, so an index page with siblings keeps its loading in a route group.
 
 ## Do's and Don'ts
 

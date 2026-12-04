@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 import type { UseChatHelpers } from "@ai-sdk/react";
 import type { StudioUIMessage } from "@/lib/chat/tools";
+import type { MeditationStatus } from "@/lib/meditation/types";
 import type { CoverState } from "./drafts";
 
 /**
@@ -19,6 +20,14 @@ export type StudioContextValue = {
   openCanvas: () => void;
   addToolOutput: UseChatHelpers<StudioUIMessage>["addToolOutput"];
   status: UseChatHelpers<StudioUIMessage>["status"];
+  /**
+   * The meditation's render state as the audio cards last read it, or null
+   * before any card has loaded. Every card reads the same meditation, so
+   * they agree; the chat uses it to keep the agent's words from
+   * contradicting the card.
+   */
+  renderStatus: MeditationStatus | null;
+  reportRenderStatus: (status: MeditationStatus) => void;
 };
 
 /** Where `/create` leaves the first request for the chat page to send. */

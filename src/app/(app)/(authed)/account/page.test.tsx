@@ -40,4 +40,11 @@ describe("AccountPage", () => {
     expect(html).toMatch(/class="[^"]*block standalone:hidden[^"]*">Add Zenerate to your home screen/);
     expect(html).toMatch(/class="[^"]*hidden standalone:block[^"]*">Installed on this device/);
   });
+
+  it("says how to delete the account, by email to the address /privacy names, with no delete control", async () => {
+    const html = renderToStaticMarkup(await AccountPage());
+    expect(html).toContain('href="mailto:privacy@zeneratestudio.com"');
+    expect(html).toContain("To delete your account, email");
+    expect(html).not.toMatch(/<button[^>]*>[^<]*Delete/i);
+  });
 });

@@ -146,7 +146,7 @@ async function lastAudioChoices(supabase: SupabaseClient, userId: string): Promi
   return { voice, ambience: savedAmbience(settings.music) };
 }
 
-/** Last time's voice and bed, for the meditation page's Generate Audio panel. */
+/** Last time's voice and bed, for the meditation page's Make the audio panel. */
 export async function getLastAudioChoices(): Promise<LastAudioChoices> {
   const supabase = await createClient();
   const {

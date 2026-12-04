@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy Policy</h1>
-      <p className="text-muted-foreground">Last updated: December 2, 2026</p>
+      <p className="text-muted-foreground">Last updated: December 3, 2026</p>
 
       <p>
         Zenerate is operated by Keenan Berry, an individual based in Missouri,
@@ -243,9 +243,9 @@ export default function PrivacyPage() {
       </p>
       <p>
         A conversation is kept until you delete it or your account. You can
-        delete a conversation yourself at any time, from the studio or your
-        account page. Deleting a meditation keeps the conversation it was made
-        in, so you can make it again.
+        delete a conversation yourself at any time, from its studio, or from
+        your drafts on the Create page. Deleting a meditation keeps the
+        conversation it was made in, so you can make it again.
       </p>
 
       <h2>Cookies and local storage</h2>

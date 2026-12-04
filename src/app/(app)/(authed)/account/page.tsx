@@ -9,6 +9,9 @@ import { AccountBackLink } from "@/components/account-back-link";
 import { InstallRow } from "@/components/install/install-row";
 import { siteUrl } from "@/lib/seo/metadata";
 
+/** The address /privacy gives for deletion and other privacy requests. */
+const PRIVACY_EMAIL = "privacy@zeneratestudio.com";
+
 export const metadata = {
   title: "Account | Zenerate",
 };
@@ -78,8 +81,19 @@ export default async function AccountPage() {
         <InstallRow siteUrl={siteUrl.href} />
       </AccountSection>
 
-      <div className="border-t pt-10">
+      <div className="space-y-6 border-t pt-10">
         <SignOutButton variant="outline" size="default" />
+        {/* No delete control: deletion is by email, the way /privacy says. */}
+        <p className="text-sm text-muted-foreground">
+          To delete your account, email{" "}
+          <a
+            href={`mailto:${PRIVACY_EMAIL}`}
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            {PRIVACY_EMAIL}
+          </a>{" "}
+          from the address you signed up with.
+        </p>
       </div>
     </div>
   );

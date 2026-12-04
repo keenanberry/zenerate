@@ -6,32 +6,11 @@ import { initials } from "@/lib/navigation/app-tabs";
 import { getLibraryCounts, getRecentlyPlayed } from "@/lib/meditation/library";
 import { getViewer } from "@/lib/profile/viewer";
 import { siteUrl } from "@/lib/seo/metadata";
-import { cookies, headers } from "next/headers";
-import { DISMISS_COOKIE, isDismissed } from "@/lib/install/dismissal";
-import { detectInstallPlatform } from "@/lib/install/platform";
+import { installCardState } from "@/lib/install/card-state";
 
 export const metadata = {
   title: "Library | Zenerate",
 };
-
-/**
- * The install card is decided on the server so it is in the first paint and
- * nothing below it moves: the platform from the user agent, the dismissal
- * from its cookie. The server cannot see the installed app; the card hides
- * itself there with CSS.
- */
-function installCardFor(
-  requestHeaders: Awaited<ReturnType<typeof headers>>,
-  cookieStore: Awaited<ReturnType<typeof cookies>>,
-) {
-  return {
-    platform: detectInstallPlatform({
-      userAgent: requestHeaders.get("user-agent") ?? "",
-      displayModeStandalone: false,
-    }),
-    dismissed: isDismissed(cookieStore.get(DISMISS_COOKIE)?.value, Date.now()),
-  };
-}
 
 /**
  * The Library (app shell design, section 2): a list of places (Favorites,
@@ -43,10 +22,12 @@ function installCardFor(
  */
 export default async function LibraryPage() {
   // getViewer is the (app) layout's own read, shared through React's cache.
-  const [{ user, displayName, avatarUrl }, counts, recent, requestHeaders, cookieStore] =
-    await Promise.all([getViewer(), getLibraryCounts(), getRecentlyPlayed(), headers(), cookies()]);
-
-  const install = installCardFor(requestHeaders, cookieStore);
+  const [{ user, displayName, avatarUrl }, counts, recent, install] = await Promise.all([
+    getViewer(),
+    getLibraryCounts(),
+    getRecentlyPlayed(),
+    installCardState(),
+  ]);
 
   return (
     // `data-back-label`: a meditation opened from Recently played links back

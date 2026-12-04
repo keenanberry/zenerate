@@ -7,6 +7,7 @@ import { AudioProcessingStatus } from "@/components/audio-processing-status";
 import { SessionPlayer } from "@/components/session-player";
 import { getMeditationAudio } from "@/lib/meditation/actions";
 import { generateErrorMessage } from "@/lib/audio/generate-error";
+import { isRenderCapResponse } from "@/lib/audio/render-cap";
 import { FailedRenderCard } from "@/components/failed-render-card";
 import { failedRenderOffer, type FailedRenderOffer } from "@/lib/audio/failed-render";
 import { getRetryOffer, type RetryOffer } from "@/lib/audio/actions";
@@ -86,6 +87,12 @@ export function AudioSection({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        // The cap reached since the page loaded: not a failure. The fresh
+        // answer has no renders left, and the card shows the cap notice.
+        if (isRenderCapResponse(res.status, data)) {
+          reloadRetryOffer();
+          return;
+        }
         throw new Error(generateErrorMessage(res.status, data));
       }
       setStatus("processing_audio");

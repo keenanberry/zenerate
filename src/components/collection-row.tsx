@@ -13,7 +13,7 @@ import type { CollectionWithCount } from "@/lib/meditation/types";
  */
 export function CollectionRow({ collection }: { collection: CollectionWithCount }) {
   return (
-    <div className="group relative flex items-center gap-4 rounded-md sm:px-2 sm:hover:bg-muted/50 motion-safe:transition-colors">
+    <div className="group relative -mx-2 flex items-center gap-4 rounded-md px-2 sm:mx-0 sm:hover:bg-muted/50 has-[>div>a:active]:bg-card-hover motion-safe:transition-colors motion-safe:duration-75">
       <div className="size-14 shrink-0">
         <CollectionArtwork id={collection.id} covers={collection.covers ?? []} size={56} />
       </div>
@@ -22,7 +22,7 @@ export function CollectionRow({ collection }: { collection: CollectionWithCount 
         <Link
           href={`/collections/${collection.id}`}
           // Stretched over the whole row, artwork included.
-          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md py-3 outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md py-3 outline-none tap-highlight-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
         >
           <span className="truncate text-base font-medium">{collection.name}</span>
           <span className="truncate text-sm text-muted-foreground tabular-nums">

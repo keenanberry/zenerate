@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/library", useRouter: () => ({}) }));
+const path = vi.hoisted(() => ({ value: "/library" }));
+vi.mock("next/navigation", () => ({ usePathname: () => path.value, useRouter: () => ({}) }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ setTheme: () => {}, resolvedTheme: "dark" }) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 
@@ -27,13 +28,24 @@ describe("Nav", () => {
   });
 
   it("app, signed out: the full site bar at every width", () => {
+    path.value = "/discover";
     const html = renderToStaticMarkup(<Nav isSignedIn={false} variant="app" />);
     const classes = headerClasses(html);
     expect(classes).not.toContain("hidden");
     expect(html).toContain("zenerate");
     expect(html).toContain('href="/discover"');
-    expect(html).toContain('href="/login"');
+    // Sign-in comes back to the page it was tapped on.
+    expect(html).toContain('href="/login?next=%2Fdiscover"');
     expect(html).toContain("Toggle theme");
+    // Labelled at every width on a phone, not icons with sr-only names.
+    expect(html).toMatch(/href="\/discover"[^>]*>.*?<span>Discover<\/span><\/a>/);
+    expect(html).toMatch(/href="\/login\?next=%2Fdiscover"[^>]*>.*?Sign in<\/a>/);
+  });
+
+  it("site, signed out on the landing page: sign-in lands in the Library", () => {
+    path.value = "/";
+    const html = renderToStaticMarkup(<Nav isSignedIn={false} variant="site" />);
+    expect(html).toMatch(/href="\/login"[^>]*>.*?Sign in<\/a>/);
   });
 
   it("site, signed in: the full bar at every width", () => {

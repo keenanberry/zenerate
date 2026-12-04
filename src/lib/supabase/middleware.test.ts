@@ -56,6 +56,17 @@ describe("updateSession", () => {
     );
   });
 
+  it("drops a bookmark intent from next, so Back to /login never re-saves it", async () => {
+    signedIn = true;
+    const id = "dddd0004-0000-0000-0000-000000000004";
+    const response = await updateSession(
+      request(`/login?next=${encodeURIComponent(`/meditation/${id}?from=discover&bookmark=${id}`)}`)
+    );
+    expect(response.headers.get("location")).toBe(
+      `http://127.0.0.1:3000/meditation/${id}?from=discover`
+    );
+  });
+
   it("ignores an off-site next", async () => {
     signedIn = true;
     const response = await updateSession(request("/login?next=//evil.example"));

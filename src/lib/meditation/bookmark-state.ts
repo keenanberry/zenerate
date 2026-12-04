@@ -24,11 +24,6 @@ export function bookmarkLabel(isBookmarked: boolean, title?: string): string {
   return isBookmarked ? `Remove ${title} from saved` : `Save ${title} for later`;
 }
 
-/** Where a signed-out tap goes: sign in, then back to the page it came from. */
-export function signInHref(returnTo: string): string {
-  return `/login?next=${encodeURIComponent(returnTo)}`;
-}
-
 /**
  * The /account list's page size: the server renders the first page and each
  * "Load more" asks for as many. Here rather than in the client component: a
@@ -79,6 +74,12 @@ export function bookmarkOverride(meditationId: string): boolean | undefined {
 export function setBookmarkOverride(meditationId: string, bookmarked: boolean): void {
   if (changed.get(meditationId) === bookmarked) return;
   changed.set(meditationId, bookmarked);
+  notify();
+}
+
+/** Forgets what this tab set for the meditation, so its controls show the server's state again. */
+export function forgetBookmarkOverride(meditationId: string): void {
+  if (!changed.delete(meditationId)) return;
   notify();
 }
 

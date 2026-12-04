@@ -6,6 +6,8 @@ interface MeditationTrackListProps {
   showIndex?: boolean;
   showFavorite?: boolean;
   showVisibility?: boolean;
+  /** The author's name by meditation id, leading each meta line it applies to. */
+  bylines?: Record<string, string>;
   actions?: (meditation: MeditationWithMeta, index: number) => React.ReactNode;
 }
 
@@ -18,6 +20,7 @@ export function MeditationTrackList({
   showIndex = true,
   showFavorite = true,
   showVisibility = false,
+  bylines,
   actions,
 }: MeditationTrackListProps) {
   return (
@@ -30,6 +33,7 @@ export function MeditationTrackList({
           showIndex={showIndex}
           showFavorite={showFavorite}
           showVisibility={showVisibility}
+          byline={bylines?.[m.id]}
           actions={actions?.(m, i)}
         />
       ))}

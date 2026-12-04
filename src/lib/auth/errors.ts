@@ -9,8 +9,18 @@ export const SIGNUPS_CLOSED =
 
 const WRONG_CODE =
   "That code is wrong or has expired. Check the newest email from Zenerate, or send a new code.";
-const RATE_LIMITED =
-  "Too many codes have been sent. Wait a few minutes, then try again.";
+const RATE_LIMITED = "Too many codes have been sent. Try again in a little while.";
+
+/**
+ * Supabase allows one code per address every 60 seconds and says how long is
+ * left ("you can only request this after 47 seconds"); say that number.
+ */
+function rateLimited(message: string | undefined): string {
+  const seconds = /after (\d+) seconds?/i.exec(message ?? "")?.[1];
+  if (!seconds) return RATE_LIMITED;
+  const n = Number(seconds);
+  return `A new code can be sent in ${n} second${n === 1 ? "" : "s"}. Use the last one, or wait and try again.`;
+}
 const WRONG_PASSWORD = "That email and password don't match.";
 const INVALID_EMAIL = "That doesn't look like an email address.";
 const UNCONFIRMED =
@@ -23,7 +33,7 @@ const GENERIC = "Something went wrong. Try again in a moment.";
 type AuthErrorLike = { code?: string; status?: number; message?: string };
 
 export function authErrorMessage(error: unknown): string {
-  const { code, status } = (error ?? {}) as AuthErrorLike;
+  const { code, status, message } = (error ?? {}) as AuthErrorLike;
   switch (code) {
     case "otp_expired":
       return WRONG_CODE;
@@ -32,7 +42,7 @@ export function authErrorMessage(error: unknown): string {
       return SIGNUPS_CLOSED;
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
-      return RATE_LIMITED;
+      return rateLimited(message);
     case "invalid_credentials":
       return WRONG_PASSWORD;
     case "email_address_invalid":
@@ -43,7 +53,7 @@ export function authErrorMessage(error: unknown): string {
     case "email_exists":
       return ALREADY_REGISTERED;
   }
-  if (status === 429) return RATE_LIMITED;
+  if (status === 429) return rateLimited(message);
   return GENERIC;
 }
 

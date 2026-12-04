@@ -15,10 +15,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import Link from "next/link";
 import { TagPill } from "@/components/tag-pills";
 import { discoverHref } from "@/lib/meditation/discover";
-import { updateMeditation, updateMeditationDetails } from "@/lib/meditation/actions";
+import { updateMeditationDetails } from "@/lib/meditation/actions";
 import { BookmarkButton } from "@/components/bookmark-button";
 import { FavoriteButton } from "@/components/favorite-button";
 import { useMeditationPage } from "@/components/meditation-page";
+import { useVisibility } from "@/components/use-visibility";
 import { MeditationMenu, type MeditationMenuProps } from "@/components/meditation-menu";
 import { RatingSummary } from "@/components/rating-summary";
 import type { RatingStats } from "@/lib/meditation/ratings";
@@ -42,6 +43,11 @@ interface MeditationDetailsProps {
   tags: string[];
   /** The length after the tag on the meta line, e.g. "20 min". */
   meta?: string;
+  /**
+   * Who made it, leading the meta line as bylines do on Discover: a public
+   * author's name on someone else's meditation; absent otherwise.
+   */
+  byline?: string;
   /** Owner only, once the audio exists; null otherwise. */
   isPublic: boolean | null;
   /**
@@ -73,6 +79,7 @@ export function MeditationDetails({
   description,
   tags,
   meta,
+  byline,
   isPublic,
   ratingStats,
   bookmark,
@@ -100,6 +107,7 @@ export function MeditationDetails({
       ) : (
         <div className="space-y-1.5">
           <MetaLine
+            byline={byline}
             tags={saved.tags}
             meta={meta}
             visibility={visibility && (visibility.isPublic ? "Public" : "Private")}
@@ -146,39 +154,20 @@ export function MeditationDetails({
   );
 }
 
-/** The owner's Public/Private, optimistic; null for anyone else. */
-function useVisibility(meditationId: string, initial: boolean | null) {
-  const [isPublic, setIsPublic] = useState(initial);
-  const [isPending, startTransition] = useTransition();
-  if (isPublic === null) return null;
-
-  function toggle() {
-    const previous = isPublic;
-    setIsPublic(!previous);
-    startTransition(async () => {
-      try {
-        await updateMeditation(meditationId, { is_public: !previous });
-      } catch {
-        setIsPublic(previous);
-        toast.error("Couldn't update visibility");
-      }
-    });
-  }
-
-  return { isPublic, isPending, toggle };
-}
-
 /**
- * The first tag as a quiet link into Discover, then the length, on one Dusk
- * line above the title (task 55, after task 54's line). The owner also sees
- * whether it is public, since the switch is in the menu.
+ * The author's name on someone else's public meditation, the first tag as a
+ * quiet link into Discover, then the length, on one Dusk line above the title
+ * (task 55, after task 54's line). The owner also sees whether it is public,
+ * since the switch is in the menu.
  */
 function MetaLine({
+  byline,
   tags,
   meta,
   visibility,
   rating,
 }: {
+  byline?: string;
   tags: string[];
   meta?: string;
   visibility: string | null;
@@ -187,10 +176,12 @@ function MetaLine({
 }) {
   const tag = tags.find(isTag);
   const rest = [meta, visibility].filter(Boolean).join(" · ");
-  if (!tag && !rest && !rating) return null;
+  if (!byline && !tag && !rest && !rating) return null;
 
   return (
     <p className="text-sm text-muted-foreground tabular-nums">
+      {byline}
+      {byline && (tag || rest || rating) && " · "}
       {tag && (
         <Link
           href={discoverHref({}, { tag })}

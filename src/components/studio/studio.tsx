@@ -10,6 +10,7 @@ import { SheetHandle } from "@/components/ui/bottom-sheet";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useSheetDrag } from "@/components/ui/sheet-drag";
 import type { StudioUIMessage } from "@/lib/chat/tools";
+import type { MeditationStatus } from "@/lib/meditation/types";
 import { Chat } from "./chat";
 import { ChatHeader } from "./chat-header";
 import {
@@ -160,6 +161,8 @@ export function Studio({
   const unanswered =
     messages.length === initialMessages.length && initialMessages.at(-1)?.role === "user";
 
+  const [renderStatus, reportRenderStatus] = useState<MeditationStatus | null>(null);
+
   const studio: StudioContextValue = {
     chatId,
     meditationId,
@@ -167,6 +170,8 @@ export function Studio({
     openCanvas,
     addToolOutput,
     status,
+    renderStatus,
+    reportRenderStatus,
   };
 
   return (

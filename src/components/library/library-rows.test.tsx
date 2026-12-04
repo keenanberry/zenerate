@@ -12,6 +12,18 @@ function links(html: string) {
 }
 
 describe("LibraryRows", () => {
+  it("while the counts load, links every place with a hidden pulse where each count goes", () => {
+    const html = renderToStaticMarkup(<LibraryRows counts={null} />);
+    expect(links(html).map((l) => l.text)).toEqual([
+      "Favorites",
+      "Bookmarks",
+      "My meditations",
+      "Collections",
+    ]);
+    expect(html.match(/data-slot="skeleton"/g)).toHaveLength(4);
+    expect(html).toMatch(/aria-hidden="true" data-slot="skeleton"/);
+  });
+
   it("links the four places in order, each with its count, zero included", () => {
     const html = renderToStaticMarkup(
       <LibraryRows counts={{ favorites: 12, bookmarks: 0, meditations: 8, collections: 3 }} />,

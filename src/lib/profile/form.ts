@@ -54,6 +54,9 @@ export function fieldErrors(body: Partial<ProfileFormValues>): Partial<Record<Pr
   return errors;
 }
 
+/** A save that never reached the API: already a plain sentence. */
+export const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
+
 export type SaveResult = { ok: true; profile: Profile } | { ok: false; error: string };
 
 /** PATCH /api/profile. The API's own message comes back on a refusal. */
@@ -69,7 +72,7 @@ export async function saveProfile(
       body: JSON.stringify(body),
     });
   } catch {
-    return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
+    return { ok: false, error: OFFLINE };
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {

@@ -9,12 +9,15 @@ interface MeditationListViewProps {
   meditations: MeditationWithMeta[];
   showFavorite?: boolean;
   showVisibility?: boolean;
+  /** The author's name by meditation id, leading each meta line it applies to. */
+  bylines?: Record<string, string>;
 }
 
 export function MeditationListView({
   meditations,
   showFavorite = true,
   showVisibility = false,
+  bylines,
 }: MeditationListViewProps) {
   const { view } = useView();
 
@@ -28,6 +31,7 @@ export function MeditationListView({
             meditation={m}
             showFavorite={showFavorite}
             showVisibility={showVisibility}
+            byline={bylines?.[m.id]}
           />
         ))}
       </div>
@@ -39,6 +43,7 @@ export function MeditationListView({
       meditations={meditations}
       showFavorite={showFavorite}
       showVisibility={showVisibility}
+      bylines={bylines}
     />
   );
 }

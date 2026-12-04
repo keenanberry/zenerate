@@ -37,6 +37,7 @@ import {
   writeScriptInput,
   type StudioToolContext,
 } from "./tools";
+import { isLimitReached } from "./stream-errors";
 
 /** The JSON Schema a tool sends the model. */
 function wire(tool: { inputSchema: unknown }) {
@@ -658,7 +659,10 @@ describe("makeCover", () => {
 
   it("refuses past the cap without generating", async () => {
     cover.reserved = null;
-    await expect(run("makeCover", subject, context(owned().client))).rejects.toThrow(/had its 3 covers/);
+    const refusal = await run("makeCover", subject, context(owned().client)).catch((e: unknown) => e);
+    expect((refusal as Error).message).toMatch(/had its 3 covers/);
+    // A cap reached, not a failure: the chat does not report it.
+    expect(isLimitReached(refusal)).toBe(true);
     expect(cover.generate).not.toHaveBeenCalled();
   });
 
@@ -668,6 +672,7 @@ describe("makeCover", () => {
     expect((refusal as Error).message).toMatch(/made today's covers.*keeps the cover it has for now.*one plain sentence/);
     // Not the per-meditation refusal, and not a failure.
     expect((refusal as Error).message).not.toMatch(/had its 3 covers|could not be made/);
+    expect(isLimitReached(refusal)).toBe(true);
     expect(cover.rpcs.map((r) => r.name)).toEqual(["reserve_cover_generation"]);
     expect(cover.generate).not.toHaveBeenCalled();
   });
@@ -695,9 +700,10 @@ describe("makeCover", () => {
 
   it("gives the generation back when the image model fails", async () => {
     cover.generate.mockRejectedValue(new Error("rate limited"));
-    await expect(run("makeCover", subject, context(owned().client))).rejects.toThrow(
-      /could not be made this time/,
-    );
+    const failure = await run("makeCover", subject, context(owned().client)).catch((e: unknown) => e);
+    expect((failure as Error).message).toMatch(/could not be made this time/);
+    // A real failure: still reported.
+    expect(isLimitReached(failure)).toBe(false);
     expect(cover.rpcs.map((r) => r.name)).toEqual(["reserve_cover_generation", "release_cover_generation"]);
     expect(cover.rpcs[1].args).toEqual({ p_meditation: "med-1" });
     expect(cover.store).not.toHaveBeenCalled();

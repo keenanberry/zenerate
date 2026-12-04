@@ -8,6 +8,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AccountAvatarLink } from "@/components/account-avatar-link";
 import { SignOutButton } from "@/components/sign-out-button";
+import { SignInLink } from "@/components/sign-in-link";
 import { cn } from "@/lib/utils";
 import { activeTab, type AppTab } from "@/lib/navigation/app-tabs";
 
@@ -77,9 +78,11 @@ export function Nav({
                 >
                   <Link href={item.href} aria-current={current ? "page" : undefined}>
                     <item.icon className="h-4 w-4" aria-hidden />
-                    {/* Icons only below sm; the label stays for screen readers.
-                        The app shell's bar shows from md only, labelled. */}
-                    <span className={appShell ? undefined : "sr-only sm:not-sr-only"}>
+                    {/* Signed in, the site bar's sections are icons only below
+                        sm, the label kept for screen readers; signed out there
+                        is only Discover, so it keeps its label. The app
+                        shell's bar shows from md only, labelled. */}
+                    <span className={appShell || !isSignedIn ? undefined : "sr-only sm:not-sr-only"}>
                       {item.label}
                     </span>
                   </Link>
@@ -118,10 +121,10 @@ export function Nav({
               </SignOutButton>
             ) : (
               <Button asChild variant="ghost" size="sm" className="gap-2">
-                <Link href="/login">
+                <SignInLink>
                   <LogIn className="h-4 w-4" aria-hidden />
-                  <span className="sr-only sm:not-sr-only">Sign in</span>
-                </Link>
+                  Sign in
+                </SignInLink>
               </Button>
             )}
           </div>

@@ -327,6 +327,14 @@
   background: var(--player-halo);
 }
 
+/* For a surface with its own pressed state (`active:`): the row or tile
+   lights in the theme's colour, so iOS's grey tap flash would only double
+   it. Elsewhere the flash stays, as the only feedback a tap gets.
+   `ActiveStates` in the root layout is what lets iOS show `:active`. */
+@utility tap-highlight-none {
+  -webkit-tap-highlight-color: transparent;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

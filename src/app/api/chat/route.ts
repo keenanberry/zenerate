@@ -12,10 +12,12 @@ import {
   gateway,
 } from "ai";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
-import { MAX_MESSAGE_CHARS, reserveChatTurn } from "@/lib/ai/quota";
+import { DAILY_CHAT_LIMIT_CODE, MAX_MESSAGE_CHARS, reserveChatTurn } from "@/lib/ai/quota";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@/lib/supabase/service-role";
+import { streamErrorText } from "@/lib/chat/stream-errors";
 import { loadChat, loadMessages, messageText, saveMessages, touchChat } from "@/lib/chat/store";
+import { answersWithStart, claimStart, reservedRenderSince } from "@/lib/chat/audio-start";
 import {
   prepareStudioStep,
   MAX_STEPS_PER_TURN,
@@ -158,17 +160,40 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "message is not valid" }, { status: 400 });
   }
 
-  // Every request runs the model, so every request reserves a turn, a
-  // continuation included. The ledger is the service role's alone: nothing
-  // the owner can delete or edit changes the count.
+  // Every request runs the model, so every request reserves a turn, with one
+  // exception: the audio card's "started" continuation, when it answers a
+  // card this message held open and the server finds the render it reserved
+  // for this chat's meditation since the message that asked for the card
+  // (src/lib/chat/audio-start.ts), once per message. The click was the
+  // person's move, not a message, and someone at the ceiling still sees the
+  // agent's line. The ledger is the service role's alone: nothing the owner
+  // can delete or edit changes the count.
   const service = createServiceClient();
-  const turn = await reserveChatTurn(service, user.id);
+  const asked = history.at(-2);
+  const freeStart =
+    isContinuation &&
+    last !== undefined &&
+    chat.meditation_id !== null &&
+    asked?.role === "user" &&
+    answersWithStart(last, message) &&
+    (await reservedRenderSince(service, {
+      userId: user.id,
+      chatId,
+      meditationId: chat.meditation_id,
+      askedId: asked.id,
+    }).catch(() => false)) &&
+    // Last, and atomically: of two such requests at once, one runs free.
+    (await claimStart(service, chatId, message).catch(() => false));
+  const turn = freeStart ? ({ ok: true } as const) : await reserveChatTurn(service, user.id);
   if (!turn.ok) {
+    // The per-user ceiling is an expected outcome, not an error: the studio
+    // reads the code and shows when it resets, so it is not logged here.
     return turn.reason === "quota_exceeded"
       ? NextResponse.json(
           {
-            error:
-              "You've sent a lot of messages today. Take a breather, and pick this up again tomorrow.",
+            error: "You've reached today's message limit in the studio.",
+            code: DAILY_CHAT_LIMIT_CODE,
+            resetsAt: turn.resetsAt,
           },
           { status: 429 },
         )
@@ -237,11 +262,9 @@ export async function POST(req: Request) {
       stream: result.stream,
       originalMessages: messages,
       generateMessageId,
-      onError: (error) => {
-        console.error("[chat] stream error", error);
-        Sentry.captureException(error, { tags: { area: "chat" } });
-        return "Something went wrong on our side. Try sending that again.";
-      },
+      // Failed tool calls come through here as well as stream errors; a cap
+      // a tool reached keeps its sentence and is not reported.
+      onError: (error) => streamErrorText(error),
       onEnd: async ({ messages: final }) => {
         try {
           // New messages, plus the continued one whose parts just grew.
