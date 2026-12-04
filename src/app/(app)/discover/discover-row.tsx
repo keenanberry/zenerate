@@ -24,11 +24,14 @@ export function DiscoverRow({
   title,
   description,
   meditations,
+  bylines = {},
 }: {
   id: string;
   title: string;
   description: string;
   meditations: MeditationWithMeta[];
+  /** The author's name by meditation id, where there is one to show. */
+  bylines?: Record<string, string>;
 }) {
   if (meditations.length === 0) return null;
 
@@ -66,6 +69,12 @@ export function DiscoverRow({
                     <span className="min-w-0 truncate">{meta(m)}</span>
                     <RatingSummary stats={m.rating} className="shrink-0" />
                   </p>
+                )}
+                {/* The author on a line of their own: a shelf card is too
+                    narrow to lead the meta line with a name, which would
+                    truncate the tag and length away (ZEN-29). */}
+                {bylines[m.id] && (
+                  <p className="truncate text-xs text-muted-foreground">{bylines[m.id]}</p>
                 )}
               </div>
             </Link>
