@@ -1,7 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { MeditationCover, coverDesign } from "@/components/meditation-cover";
-import { DISCOVER_CATEGORIES, type DiscoverCategory } from "@/lib/meditation/tags";
+import {
+  DISCOVER_CATEGORIES,
+  type DiscoverCategory,
+} from "@/lib/meditation/tags";
 import { discoverHref } from "@/lib/meditation/discover";
 
 /*
@@ -38,7 +41,9 @@ export const CATEGORY_IMAGES: Record<string, { objectPosition: string }> = {
 
 /** The public path of a category's photo, or null when it has none yet. */
 export function categoryImagePath(slug: string): string | null {
-  return Object.hasOwn(CATEGORY_IMAGES, slug) ? `/discover/categories/${slug}.webp` : null;
+  return Object.hasOwn(CATEGORY_IMAGES, slug)
+    ? `/discover/categories/${slug}.webp`
+    : null;
 }
 
 const TILE =
@@ -47,10 +52,19 @@ const TILE =
 export function CategoryTile({
   category,
   eager = false,
+  photo = true,
 }: {
   category: DiscoverCategory;
   /** Load the photo eagerly: only the first two, the first row on a phone. */
   eager?: boolean;
+  /**
+   * Draw the photo. Discover's loading state passes false: the page replaces
+   * the loading state's whole tree, so a photo drawn there is a second <img>
+   * that a phone decodes and paints again, and the tiles flash (ZEN-37).
+   * Without it the tile is its Deep Night ground, scrim and label, so only
+   * the photo arrives with the page.
+   */
+  photo?: boolean;
 }) {
   const href = discoverHref({}, { category: category.slug });
   const src = categoryImagePath(category.slug);
@@ -59,18 +73,22 @@ export function CategoryTile({
 
   return (
     <Link href={href} className={`${TILE} bg-night`}>
-      <Image
-        src={src}
-        width={640}
-        height={640}
-        alt=""
-        loading={eager ? "eager" : "lazy"}
-        style={{ objectPosition: CATEGORY_IMAGES[category.slug].objectPosition }}
-        className="absolute inset-0 size-full object-cover group-hover:opacity-85 group-active:opacity-75 group-active:duration-0 motion-safe:transition-opacity motion-safe:duration-75"
-        // A fixed asset served as stored from the CDN, so it spends no
-        // Image Optimization quota.
-        unoptimized
-      />
+      {photo && (
+        <Image
+          src={src}
+          width={640}
+          height={640}
+          alt=""
+          loading={eager ? "eager" : "lazy"}
+          style={{
+            objectPosition: CATEGORY_IMAGES[category.slug].objectPosition,
+          }}
+          className="absolute inset-0 size-full object-cover group-hover:opacity-85 group-active:opacity-75 group-active:duration-0 motion-safe:transition-opacity motion-safe:duration-75"
+          // A fixed asset served as stored from the CDN, so it spends no
+          // Image Optimization quota.
+          unoptimized
+        />
+      )}
       <div
         aria-hidden
         data-scrim
@@ -89,7 +107,13 @@ export function CategoryTile({
  * fills the tile, and a cover for the category sits cropped into the right
  * edge, faded in through an alpha mask (task 49).
  */
-function DesignedTile({ category, href }: { category: DiscoverCategory; href: string }) {
+function DesignedTile({
+  category,
+  href,
+}: {
+  category: DiscoverCategory;
+  href: string;
+}) {
   const id = `category:${category.slug}`;
   const tags = category.tags.slice(0, 1);
   const { fieldKey } = coverDesign(id, tags);
@@ -113,7 +137,11 @@ function DesignedTile({ category, href }: { category: DiscoverCategory; href: st
   );
 }
 
-export function CategoryGrid() {
+/**
+ * `photos={false}` is for Discover's loading state only: see CategoryTile's
+ * `photo`.
+ */
+export function CategoryGrid({ photos = true }: { photos?: boolean } = {}) {
   return (
     <section aria-labelledby="browse-heading" className="space-y-4">
       <h2 id="browse-heading" className="font-serif text-xl font-medium">
@@ -124,7 +152,7 @@ export function CategoryGrid() {
           <li key={category.slug}>
             {/* Two columns on a phone, four from sm. Eager for the first two,
                 the first row at either width; the rest load lazily. */}
-            <CategoryTile category={category} eager={i < 2} />
+            <CategoryTile category={category} eager={i < 2} photo={photos} />
           </li>
         ))}
       </ul>

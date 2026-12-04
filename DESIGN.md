@@ -798,6 +798,11 @@ and no Image Optimization quota.
   Moonlit in either theme. Moonlit must hold 4.5:1 over every pixel of the label's line
   box. The white sky of `stress-relief` is the worst case, 5.56:1 at 768px and 5.58 to
   5.69:1 at the other widths; every other tile holds 5.89:1 or more.
+- **In Discover's loading state** the tiles draw their Deep Night ground, scrim and label
+  but not the photo (`CategoryGrid photos={false}`). The page replaces the loading
+  state's whole tree, so a photo drawn there is a second `<img>` that a phone decodes and
+  paints again: on the installed iPhone app the tiles flashed (ZEN-37). Each photo
+  arrives once, with the page.
 - **Adding a category's photo.** Make a 640px square WebP of one calm subject in the
   style of the others, put it at `public/discover/categories/<slug>.webp`, add the slug
   and its `objectPosition` to `CATEGORY_IMAGES`, and check by eye that the subject
