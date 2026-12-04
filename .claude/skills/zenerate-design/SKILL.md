@@ -61,8 +61,18 @@ Dark is the design target. Dark is designed in; light is checked in.
 4. Every surface from "Before editing" step 2, not only the one you worked in.
 5. Any new transition: it is under `motion-safe:` or otherwise off under
    `prefers-reduced-motion`.
-6. Once, after all edits: `~/.claude/skills/impeccable/scripts/impeccable detect --json
-   <changed files>`. Fix what it reports. One run, not a loop.
+6. Once, after all edits: `impeccable detect --json <changed files>`. Fix what it
+   reports. One run, not a loop. The launcher is `scripts/impeccable` in the impeccable
+   skill folder, whose location depends on how impeccable was installed:
+
+   ```sh
+   IMPECCABLE=$(find -L ~/.agents/skills ~/.claude/skills ~/.claude/plugins/cache \
+     -path '*/impeccable/scripts/impeccable' -type f 2>/dev/null | head -1)
+   "$IMPECCABLE" detect --json <changed files>
+   ```
+
+   If the lookup prints nothing, impeccable is not installed: say so in the PR
+   description, where this check would have been listed.
 
 The PR description lists what was checked, where, in this order. "Looked fine" is not a
 check.
