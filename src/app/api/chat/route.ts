@@ -12,11 +12,18 @@ import {
   gateway,
 } from "ai";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
-import { DAILY_CHAT_LIMIT_CODE, MAX_MESSAGE_CHARS, reserveChatTurn } from "@/lib/ai/quota";
+import {
+  CHAT_LENGTH_LIMIT_CODE,
+  DAILY_CHAT_LIMIT_CODE,
+  MAX_CHAT_CONTEXT_CHARS,
+  MAX_MESSAGE_CHARS,
+  reserveChatTurn,
+} from "@/lib/ai/quota";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@/lib/supabase/service-role";
 import { streamErrorText } from "@/lib/chat/stream-errors";
 import { loadChat, loadMessages, messageText, saveMessages, touchChat } from "@/lib/chat/store";
+import { contextChars, studioContextMessages, withCacheBreakpoints } from "@/lib/chat/context";
 import { answersWithStart, claimStart, reservedRenderSince } from "@/lib/chat/audio-start";
 import {
   prepareStudioStep,
@@ -160,6 +167,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "message is not valid" }, { status: 400 });
   }
 
+  // What the model is sent: earlier drafts stubbed and earlier turns'
+  // reasoning dropped (src/lib/chat/context.ts). `messages` stays as stored.
+  const modelMessages = await convertToModelMessages(studioContextMessages(messages), {
+    tools: studioTools,
+    // An offerAudio card the owner never answered has no result. Anthropic
+    // rejects a tool call without one, so drop it from what the model sees.
+    ignoreIncompleteToolCalls: true,
+  });
+
+  // A chat past its length cap takes no new message, before a turn is
+  // reserved or the model runs: an expected outcome, shown as a notice that
+  // offers a new meditation. A continuation still runs: it answers a card
+  // the last turn opened, so it adds at most one turn past the cap.
+  if (!isContinuation && contextChars(modelMessages) > MAX_CHAT_CONTEXT_CHARS) {
+    return NextResponse.json(
+      {
+        error: "This conversation is as long as it can get. Start a new meditation to keep going.",
+        code: CHAT_LENGTH_LIMIT_CODE,
+      },
+      { status: 409 },
+    );
+  }
+
   // Every request runs the model, so every request reserves a turn, with one
   // exception: the audio card's "started" continuation, when it answers a
   // card this message held open and the server finds the render it reserved
@@ -231,16 +261,16 @@ export async function POST(req: Request) {
       content: STUDIO_SYSTEM_PROMPT,
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
     },
-    messages: await convertToModelMessages(messages, {
-      tools: studioTools,
-      // An offerAudio card the owner never answered has no result. Anthropic
-      // rejects a tool call without one, so drop it from what the model sees.
-      ignoreIncompleteToolCalls: true,
-    }),
+    messages: modelMessages,
     tools: studioTools,
     toolsContext: { writeScript: toolContext, setDetails: toolContext, makeCover: toolContext },
     stopWhen: isStepCount(MAX_STEPS_PER_TURN),
-    prepareStep: (step) => prepareStudioStep(step, { narrowTools: narrowsToolsForAudio(model) }),
+    // Each step moves the history's cache breakpoint to its newest message,
+    // so the next step and the next turn read the history from the cache.
+    prepareStep: (step) => ({
+      ...prepareStudioStep(step, { narrowTools: narrowsToolsForAudio(model) }),
+      messages: withCacheBreakpoints(step.messages),
+    }),
     maxOutputTokens: 8000,
     providerOptions: studioProviderOptions(model),
     // Real cost per turn, for pricing (task 47): sum these over a chat.

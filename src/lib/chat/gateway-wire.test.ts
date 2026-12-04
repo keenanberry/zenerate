@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createGateway, streamText } from "ai";
+import { createGateway, streamText, type ModelMessage } from "ai";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
 import { studioTools, type StudioToolContext } from "./tools";
 import { gatewayCost, studioModel, studioProviderOptions } from "./model";
+import { withCacheBreakpoints } from "./context";
 
 /**
  * What the Gateway provider puts on the wire for a studio turn, checked
@@ -12,7 +13,7 @@ import { gatewayCost, studioModel, studioProviderOptions } from "./model";
  * runs the Anthropic provider on its side, so Anthropic's options are checked
  * here by their AI SDK names, not the Messages API's.
  */
-async function sendTurn(env: string) {
+async function sendTurn(env: string, messages: ModelMessage[] = [{ role: "user", content: "10 minutes to unwind" }]) {
   const requests: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
   const events = [
     { type: "stream-start", warnings: [] },
@@ -53,7 +54,8 @@ async function sendTurn(env: string) {
       content: STUDIO_SYSTEM_PROMPT,
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
     },
-    messages: [{ role: "user", content: "10 minutes to unwind" }],
+    messages,
+    prepareStep: ({ messages }) => ({ messages: withCacheBreakpoints(messages) }),
     tools: studioTools,
     // No tool runs: the stand-in answers with text only.
     toolsContext: { writeScript: ctx, setDetails: ctx, makeCover: ctx },
@@ -100,6 +102,17 @@ describe("a studio turn through the Gateway", () => {
     expect(tools.every((t) => t.strict === true)).toBe(true);
     const setDetails = tools.find((t) => t.name === "setDetails")!;
     expect(setDetails.inputSchema.properties.title).not.toHaveProperty("maxLength");
+  });
+
+  it("carries the history's cache breakpoints on the messages, as Anthropic's provider reads them", async () => {
+    const { requests } = await sendTurn("claude-sonnet-5-5", [
+      { role: "user", content: "10 minutes to unwind" },
+      { role: "assistant", content: "Here it is." },
+      { role: "user", content: "Make it warmer" },
+    ]);
+    const prompt = requests[0].body.prompt as { role: string; providerOptions?: unknown }[];
+    const breakpoint = { anthropic: { cacheControl: { type: "ephemeral" } } };
+    expect(prompt.map((m) => m.providerOptions ?? null)).toEqual([breakpoint, breakpoint, null, breakpoint]);
   });
 
   it("sends no refusal fallback for Sonnet 5", async () => {
