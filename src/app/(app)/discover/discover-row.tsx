@@ -45,7 +45,7 @@ export function DiscoverRow({
           <li key={m.id} className="w-36 shrink-0 snap-start sm:w-44">
             <Link
               href={`/meditation/${m.id}`}
-              className="group block space-y-3 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="group block space-y-3 rounded-xl outline-none tap-highlight-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {/* Drawn at the desktop width and scaled down to the phone's. */}
               <MeditationCover
@@ -54,7 +54,8 @@ export function DiscoverRow({
                 title={m.title}
                 size={176}
                 coverUrl={m.cover_url}
-                className="h-auto w-full"
+                // Pressed, the art dims at once, a step past its hover; it fades back.
+                className="h-auto w-full group-active:opacity-75 group-active:duration-0 motion-safe:transition-opacity motion-safe:duration-75"
               />
               <div className="space-y-1">
                 <p className="line-clamp-2 font-serif text-base font-medium leading-snug group-hover:text-accent-foreground">

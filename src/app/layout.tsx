@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BackOriginRecorder } from "@/components/back-origin";
+import { ActiveStates } from "@/components/active-states";
 import { GROUND_DARK, GROUND_LIGHT } from "@/lib/brand/ground";
 import { defaultMetadata } from "@/lib/seo/metadata";
 import { INSTALL_HEAD_SCRIPT } from "@/lib/install/capture-script";
@@ -86,6 +87,7 @@ export default function RootLayout({
           </TooltipProvider>
           <Toaster />
           <BackOriginRecorder />
+          <ActiveStates />
         </ThemeProvider>
       </body>
     </html>

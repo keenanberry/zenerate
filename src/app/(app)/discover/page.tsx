@@ -26,6 +26,7 @@ import { DiscoverViewWrapper } from "./view-wrapper";
 import { DiscoverSearch } from "./search";
 import { CategoryGrid } from "./category-grid";
 import { DiscoverRow } from "./discover-row";
+import { ResultsSkeleton, ShelvesSkeleton } from "@/components/skeleton";
 import { X } from "lucide-react";
 
 export const metadata = pageMetadata({
@@ -166,36 +167,6 @@ async function Rows() {
   );
 }
 
-function RowsLoading() {
-  return (
-    <div className="space-y-10" aria-hidden>
-      {[0, 1].map((row) => (
-        <div key={row} className="space-y-4">
-          <div className="h-6 w-40 rounded-md bg-muted/50 motion-safe:animate-pulse" />
-          <div className="flex gap-4 overflow-hidden">
-            {[...Array(5)].map((_, i) => (
-              <div
-                key={i}
-                className="aspect-square w-36 shrink-0 rounded-xl bg-muted/50 motion-safe:animate-pulse sm:w-44"
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ResultsLoading() {
-  return (
-    <div className="space-y-3" aria-hidden>
-      {[...Array(5)].map((_, i) => (
-        <div key={i} className="h-16 rounded-md border bg-muted/50 motion-safe:animate-pulse" />
-      ))}
-    </div>
-  );
-}
-
 export default async function DiscoverPage({
   searchParams,
 }: {
@@ -232,13 +203,13 @@ export default async function DiscoverPage({
       </div>
 
       {active ? (
-        <Suspense key={JSON.stringify(filters)} fallback={<ResultsLoading />}>
+        <Suspense key={JSON.stringify(filters)} fallback={<ResultsSkeleton />}>
           <Results filters={filters} />
         </Suspense>
       ) : (
         <>
           <CategoryGrid />
-          <Suspense fallback={<RowsLoading />}>
+          <Suspense fallback={<ShelvesSkeleton />}>
             <Rows />
           </Suspense>
         </>
