@@ -258,7 +258,7 @@ export function SessionPlayer({
               <Play className="size-4 fill-current" />
             )}
             {isPlaying ? "Playing" : "Resume"}
-            <span className="font-normal tabular-nums opacity-80">
+            <span className="font-normal tabular-nums dark:opacity-80">
               · {formatTime(remaining)} left
             </span>
           </>
