@@ -18,15 +18,17 @@ export function readPositiveInt(name: string, fallback: number): number {
 
 /**
  * Chat turns are not metered against any user-facing quota. This is an abuse
- * ceiling, counted in turns (one model run each, a continuation included): it
+ * ceiling, counted in turns (one model run each; the audio card's "started"
+ * continuation, tied to a reserved render, is the one run that is free): it
  * stops a stolen session or a runaway client from running up the Anthropic
  * bill, and normal use stays well under it.
  *
  * Sized for the free tier before signups open (2026-10-31; the cost model is
  * in tasks/post-ship/paid-tier.md):
  *
- *   A meditation is about five turns: the draft, a revision or two, "make the
- *   audio", and the card's continuation. 30 turns a day is about six of those.
+ *   A meditation is about four turns: the draft, a revision or two, and "make
+ *   the audio" (the card's "started" continuation is free; the monthly render
+ *   cap bounds it). 30 turns a day is about seven of those.
  *   Measured on claude-sonnet-5-5 (ship 47) a writing turn costs $0.02-0.04,
  *   so one account tops out near $1 a day in practice.
  *
@@ -94,8 +96,8 @@ export async function chatCeilingResetsAt(
 
 /**
  * Reserve one model turn in the chat_turns ledger, or say which ceiling
- * refused it. Every turn the model runs is one row, continuations included,
- * and the row is keyed by user, so deleting messages or chats refunds
+ * refused it. Every turn the model runs is one row, continuations included
+ * (the route skips this only for a verified audio start), and the row is keyed by user, so deleting messages or chats refunds
  * nothing. `supabase` must be the service-role client: only it may call
  * reserve_chat_turn, which takes advisory locks so concurrent requests
  * cannot all pass one count.

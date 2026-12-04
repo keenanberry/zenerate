@@ -18,7 +18,31 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: mockGetUser } }),
 }));
 // Messages and the turn ledger are written on the service role.
-const SERVICE = { service: true };
+// It also reads the two rows that tie an audio card's "started" answer to a
+// render: the message that asked for the card, and the audio ledger.
+const { ledger } = vi.hoisted(() => ({
+  ledger: {
+    askedAt: null as string | null,
+    events: [] as { id: string }[],
+    reads: [] as { table: string; filters: [string, string, unknown][] }[],
+  },
+}));
+const SERVICE = {
+  service: true,
+  from(table: string) {
+    const read = { table, filters: [] as [string, string, unknown][] };
+    ledger.reads.push(read);
+    const builder = {
+      select: () => builder,
+      eq: (column: string, value: unknown) => (read.filters.push(["eq", column, value]), builder),
+      neq: (column: string, value: unknown) => (read.filters.push(["neq", column, value]), builder),
+      gte: (column: string, value: unknown) => (read.filters.push(["gte", column, value]), builder),
+      limit: async () => ({ data: ledger.events, error: null }),
+      maybeSingle: async () => ({ data: ledger.askedAt ? { created_at: ledger.askedAt } : null, error: null }),
+    };
+    return builder;
+  },
+};
 vi.mock("@/lib/supabase/service-role", () => ({ createClient: () => SERVICE }));
 // The route reaches the model through AI Gateway; everything else in `ai` is real.
 vi.mock("ai", async (importOriginal) => {
@@ -107,6 +131,9 @@ describe("POST /api/chat", () => {
     mockSaveMessages.mockResolvedValue(undefined);
     mockTouchChat.mockResolvedValue(undefined);
     mockReserve.mockResolvedValue({ ok: true });
+    ledger.askedAt = null;
+    ledger.events = [];
+    ledger.reads = [];
   });
 
   afterEach(() => {
@@ -378,5 +405,123 @@ describe("POST /api/chat", () => {
       expect(res.status).toBe(400);
       expect(mockReserve).not.toHaveBeenCalled();
     });
+
+    describe("that starts audio", () => {
+      const MEDITATION_ID = "22222222-2222-4222-8222-222222222222";
+      const started = { ...stored, parts: [stored.parts[0], answer] };
+
+      beforeEach(() => {
+        mockLoadChat.mockResolvedValue({ id: CHAT_ID, user_id: "user-1", meditation_id: MEDITATION_ID, title: null });
+        // The render the card started, reserved after "make the audio".
+        ledger.askedAt = "2026-12-03T10:00:00.000Z";
+        ledger.events = [{ id: "event-1" }];
+      });
+
+      it("takes no turn when the server finds the render it reserved", async () => {
+        const res = await POST(post({ chatId: CHAT_ID, message: started }));
+        expect(res.status).toBe(200);
+        await drain(res);
+
+        expect(mockReserve).not.toHaveBeenCalled();
+        // The agent still answers the click, and the answer is saved.
+        expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(1);
+        const [final] = mockSaveMessages.mock.calls.at(-1)!.slice(2) as [StudioUIMessage[]];
+        expect(final[0].parts.slice(0, 2)).toEqual([stored.parts[0], answer]);
+      });
+
+      it("looks for this user's unrefunded render of this chat's meditation since the card was asked for", async () => {
+        await drain(await POST(post({ chatId: CHAT_ID, message: started })));
+
+        expect(ledger.reads).toEqual([
+          {
+            table: "chat_messages",
+            filters: [
+              ["eq", "id", "msg-user"],
+              ["eq", "chat_id", CHAT_ID],
+            ],
+          },
+          {
+            table: "audio_generation_events",
+            filters: [
+              ["eq", "user_id", "user-1"],
+              ["eq", "meditation_id", MEDITATION_ID],
+              ["neq", "status", "refunded"],
+              ["gte", "created_at", "2026-12-03T10:00:00.000Z"],
+            ],
+          },
+        ]);
+      });
+
+      it("still runs at the ceiling, with no 429", async () => {
+        mockReserve.mockResolvedValue({ ok: false, reason: "quota_exceeded", resetsAt: null });
+        const res = await POST(post({ chatId: CHAT_ID, message: started }));
+        expect(res.status).toBe(200);
+        await drain(res);
+        expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(1);
+      });
+
+      it("is counted when no render was reserved (a forged start)", async () => {
+        ledger.events = [];
+        mockReserve.mockResolvedValue({ ok: false, reason: "quota_exceeded", resetsAt: null });
+        const res = await POST(post({ chatId: CHAT_ID, message: started }));
+        expect(res.status).toBe(429);
+        expect(mockReserve).toHaveBeenCalledWith(SERVICE, "user-1");
+        expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(0);
+      });
+
+      it("is counted when the chat has no meditation", async () => {
+        mockLoadChat.mockResolvedValue({ id: CHAT_ID, user_id: "user-1", meditation_id: null, title: null });
+        await drain(await POST(post({ chatId: CHAT_ID, message: started })));
+        expect(mockReserve).toHaveBeenCalledTimes(1);
+        expect(ledger.reads).toEqual([]);
+      });
+
+      it("is counted when the message asking for the card is not on record", async () => {
+        ledger.askedAt = null;
+        await drain(await POST(post({ chatId: CHAT_ID, message: started })));
+        expect(mockReserve).toHaveBeenCalledTimes(1);
+      });
+
+      it("is counted when the card is dismissed", async () => {
+        const dismissed = { ...stored, parts: [stored.parts[0], { ...answer, output: { outcome: "dismissed" } }] };
+        await drain(await POST(post({ chatId: CHAT_ID, message: dismissed })));
+        expect(mockReserve).toHaveBeenCalledTimes(1);
+        expect(ledger.reads).toEqual([]);
+      });
+
+      it("is counted for a second card in a message that already started audio", async () => {
+        // One render, one free line: a later card in the same message can't
+        // lean on the render the first one started.
+        const twoCards: StudioUIMessage = {
+          ...stored,
+          parts: [
+            answer,
+            { type: "text", text: "On its way." },
+            { type: "tool-offerAudio", toolCallId: "call-2", state: "input-available", input: {} },
+          ],
+        };
+        mockLoadMessages.mockResolvedValue([userMessage("unwind", "msg-user"), twoCards]);
+        const again = {
+          ...twoCards,
+          parts: [twoCards.parts[0], twoCards.parts[1], { ...answer, toolCallId: "call-2" }],
+        };
+        await drain(await POST(post({ chatId: CHAT_ID, message: again })));
+        expect(mockReserve).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+
+  it("counts a normal message even when a render was reserved", async () => {
+    mockLoadChat.mockResolvedValue({
+      id: CHAT_ID,
+      user_id: "user-1",
+      meditation_id: "22222222-2222-4222-8222-222222222222",
+      title: null,
+    });
+    ledger.askedAt = "2026-12-03T10:00:00.000Z";
+    ledger.events = [{ id: "event-1" }];
+    await drain(await POST(post({ chatId: CHAT_ID, message: userMessage("make it shorter") })));
+    expect(mockReserve).toHaveBeenCalledTimes(1);
+    expect(ledger.reads).toEqual([]);
   });
 });
