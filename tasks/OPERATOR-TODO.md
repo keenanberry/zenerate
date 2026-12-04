@@ -9,19 +9,49 @@ Last updated: 2026-12-04. Sections are in the order to do them. Live sandbox sna
 ## Before signups open
 
 The launch-gate audit of 2026-12-02 left four items. The `/privacy` fix merged on
-2026-12-02 (#172, Gateway carries studio chats; #174, the chat-retention claim), so three
-are left, and all three need you. In this order:
+2026-12-02 (#172, Gateway carries studio chats; #174, the chat-retention claim). The
+security review of 2026-12-04 (room ZEN-37) found nothing critical, but it adds the merges
+and repo settings below. All of these need you. In this order:
 
-1. **One studio chat in production**, on the phone: start a meditation and let the agent
+1. **Merge the ZEN-37 pull requests** after CI and review: the security fixes (headers,
+   avatar URL lock, Popular counts listeners; its migration deploys on merge) and the
+   studio chat cost bound. Neither needs a step from you beyond the merge.
+2. **GitHub → the repo → Settings** (a public repo; all free):
+   - Code security: turn on **Secret scanning**, **Push protection** and **Dependabot
+     alerts** (and security updates). On 2026-12-04 all were off.
+   - Rules → Rulesets → "main branch protection": add **Require a pull request** and
+     **Require status checks** with `check`. Today it blocks only deletion and force
+     pushes, and every push to `main` migrates production.
+3. **Two dashboard looks** the review could not do from a terminal:
+   - Vercel → the project → Settings → Git: **fork pull requests need authorization**
+     before they build (otherwise a fork's PR builds with Preview's variables).
+   - Supabase → the project → Branching: **off**, or its previews private. A preview
+     branch runs `supabase/seed.sql`, which makes `alice` and `bob` with `password123`.
+4. **One studio chat in production**, on the phone: start a meditation and let the agent
    write the script. Then Vercel → AI Gateway → Logs: the request shows provider
    `anthropic` and BYOK. Nobody has watched a production chat since #166, and the CLI
    cannot show it (Hobby keeps runtime logs for 30 minutes). BYOK itself is confirmed:
    a Gateway call with this project's token ran on `credentialType: "byok"` at cost 0.
    Make one cover in that chat too: it closes the ZEN-25 check in section 5.
-2. **Supabase → Organization → Usage:** write the storage and egress figures here, on the
+5. **Supabase → Organization → Usage:** write the storage and egress figures here, on the
    day (section 8). The cycle reset on 30 Nov, so this is the first clean baseline, and
    it also covers the week-after look at cover egress (section 5).
-3. **Supabase → Auth → enable signups.** Authentication → Sign In / Providers → turn on
+6. **Decide on a CAPTCHA (your call; it doesn't block).** Throwaway accounts can use up the
+   shared caps: 9 accounts × 3 renders spend the month's global 25, and about 67 use the
+   2,000 daily chat turns. Email confirmation is on in production
+   (`mailer_autoconfirm: false`), which slows a script but doesn't stop one. Supabase has
+   CAPTCHA built in: create a free Cloudflare Turnstile site, paste its secret in
+   Supabase → Authentication → Attack Protection, and an agent adds the widget's token to
+   `/login`'s sign-up (both must land together, or sign-up fails). At 20–30 accounts,
+   watching the global counters may be enough.
+7. **Decide on photo moderation (your call).** `tasks/post-ship/image-moderation.md` is
+   marked "before signups open" and has not started: a profile photo shows to strangers
+   wherever a public profile's author line appears (Discover and meditation pages since
+   #177), and nothing checks what it is. The exposure is opt-in (only a profile set to
+   public shows its photo) and the avatar URL can now be only the user's own upload
+   (ZEN-37). Either open signups with the email report path and a takedown by hand, or
+   pick a checking provider (its "Decisions to make") and have an agent build it first.
+8. **Supabase → Auth → enable signups.** Authentication → Sign In / Providers → turn on
    "Allow new users to sign up", then Save. Check from any terminal:
    `curl -s https://xnvqjqobegcpkigkmoct.supabase.co/auth/v1/settings -H "apikey: <publishable key>"`
    now shows `"disable_signup": false` (2026-12-04: still `true`, with Google and email on).
