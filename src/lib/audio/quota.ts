@@ -106,6 +106,14 @@ export type FreeRetryStatus = {
   eventId: string | null;
 };
 
+/**
+ * One free retry per original failure: the latest event must be a failed
+ * paid render with no retry yet. A failed free retry earns nothing more; the
+ * next render is paid, against the monthly cap. Refunded events (a render
+ * that never started) are skipped on both reads, so a free retry refunded at
+ * start leaves the free retry available. The reserve RPC enforces the same
+ * rule (20261203000000_free_retry_once.sql).
+ */
 export async function isFreeRetryAvailable(
   meditationId: string,
   userId: string,
@@ -113,9 +121,10 @@ export async function isFreeRetryAvailable(
 ): Promise<FreeRetryStatus> {
   const { data: latest, error: latestError } = await supabase
     .from("audio_generation_events")
-    .select("id, status")
+    .select("id, status, is_free_retry")
     .eq("meditation_id", meditationId)
     .eq("user_id", userId)
+    .neq("status", "refunded")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -123,7 +132,7 @@ export async function isFreeRetryAvailable(
   if (latestError) {
     throw new Error(`Failed to read latest event: ${latestError.message}`);
   }
-  if (!latest || latest.status !== "failed") {
+  if (!latest || latest.status !== "failed" || latest.is_free_retry) {
     return { available: false, eventId: null };
   }
 
@@ -131,6 +140,7 @@ export async function isFreeRetryAvailable(
     .from("audio_generation_events")
     .select("id")
     .eq("retry_of", latest.id)
+    .neq("status", "refunded")
     .limit(1)
     .maybeSingle();
 
@@ -151,9 +161,17 @@ export type ReserveInput = {
 
 export type ReserveOutcome =
   | { ok: true; eventId: string }
-  | { ok: false; reason: "quota_exceeded" | "global_cap_reached" | "invalid_retry" };
+  | {
+      ok: false;
+      reason: "quota_exceeded" | "global_cap_reached" | "invalid_retry" | "free_retry_used";
+    };
 
-const MAPPED_REASONS = new Set(["quota_exceeded", "global_cap_reached", "invalid_retry"]);
+const MAPPED_REASONS = new Set([
+  "quota_exceeded",
+  "global_cap_reached",
+  "invalid_retry",
+  "free_retry_used",
+]);
 
 /**
  * Exempt users' counted events this month, so the global cap can be raised

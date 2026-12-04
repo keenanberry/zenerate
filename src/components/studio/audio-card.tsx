@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { UseChatHelpers } from "@ai-sdk/react";
-import { AlertCircle, ArrowUpRight, AudioLines, Loader2, RotateCcw } from "lucide-react";
+import { ArrowUpRight, AudioLines, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AmbienceChoice, VoiceChoice } from "@/components/audio-choices";
 import { AudioProcessingStatus } from "@/components/audio-processing-status";
+import { FailedRenderCard } from "@/components/failed-render-card";
 import { AudioPlayer } from "@/components/audio-player";
 import { getAudioOffer, type AudioOffer } from "@/lib/audio/actions";
 import { generateErrorMessage } from "@/lib/audio/generate-error";
+import { failedRenderOffer } from "@/lib/audio/failed-render";
 import { isRenderCapResponse, rendersLeftLine } from "@/lib/audio/render-cap";
 import { RenderCapNotice } from "@/components/render-cap-notice";
 import { useStudio } from "@/components/studio/studio-context";
@@ -167,7 +169,7 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
     refresh();
   }, [refresh]);
 
-  // A free retry sends the voice and bed the owner picked, so a retried
+  // A retry, free or paid, sends the voice and bed the owner picked, so a retried
   // revision is made with them rather than the current version's saved ones.
   const started =
     part?.state === "output-available" && part.output.outcome === "started" ? part.output : undefined;
@@ -222,43 +224,25 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
   }
 
   if (offer.status === "failed") {
+    // The server's answer, re-read when the render failed: after a failed free
+    // retry it offers a paid try again, or the cap message, never another free one.
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-5 py-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-            <AlertCircle className="h-6 w-6 text-destructive" />
-          </div>
-          <div className="text-center">
-            <p className="font-medium">Audio generation failed</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {offer.freeRetryEventId
-                ? "Something went wrong during processing. You can retry once for free."
-                : "Something went wrong during processing, and a free retry isn't available."}
-            </p>
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {offer.freeRetryEventId && (
-            <Button
-              variant="outline"
-              className="gap-2"
-              disabled={starting}
-              onClick={() =>
-                start(
-                  {
-                    retryOfEventId: offer.freeRetryEventId,
-                    ...(startedVoice && { voiceId: startedVoice }),
-                    ...(startedAmbience && { ambience: startedAmbience }),
-                  },
-                  false,
-                )
-              }
-            >
-              <RotateCcw className="h-4 w-4" />
-              {starting ? "Retrying..." : "Retry — free"}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+      <FailedRenderCard
+        offer={failedRenderOffer(offer.freeRetryEventId, offer.quota)}
+        starting={starting}
+        error={error}
+        buttonVariant="outline"
+        onRetry={(next) =>
+          start(
+            {
+              ...(next.action === "free" && { retryOfEventId: next.eventId }),
+              ...(startedVoice && { voiceId: startedVoice }),
+              ...(startedAmbience && { ambience: startedAmbience }),
+            },
+            false,
+          )
+        }
+      />
     );
   }
 

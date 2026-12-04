@@ -253,6 +253,30 @@ describe("POST /api/audio/generate", () => {
     );
   });
 
+  it("takes a paid render of a failed meditation, reserving against the cap", async () => {
+    mockMeditation.mockResolvedValue(meditation({ status: "failed" }));
+    const res = await post({ meditationId: "med-1", voiceId: "voice-a" });
+    expect(res.status).toBe(202);
+    expect(mockReserve).toHaveBeenCalledWith(
+      { userId: USER, meditationId: "med-1", retryOfEventId: null },
+      expect.anything(),
+      expect.anything(),
+    );
+    const [, , filters] = mockServiceFlip.mock.calls[0];
+    expect(filters).toEqual({ id: "med-1", user_id: USER, status: "failed" });
+  });
+
+  it("refuses a free retry of a free retry with its own message, and starts nothing", async () => {
+    mockMeditation.mockResolvedValue(meditation({ status: "failed" }));
+    mockReserve.mockResolvedValue({ ok: false, reason: "free_retry_used" });
+    const res = await post({ meditationId: "med-1", retryOfEventId: "evt-free" });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe("free_retry_used");
+    expect(body.error).toMatch(/free retry .* has been used/);
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
   it("only takes a retry from a failed render", async () => {
     mockMeditation.mockResolvedValue(meditation({ status: "completed" }));
     withDraft(null);

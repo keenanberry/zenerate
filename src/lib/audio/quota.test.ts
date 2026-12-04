@@ -94,10 +94,17 @@ import { isFreeRetryAvailable } from "./quota";
 
 function makeRetrySupabase(responses: Array<{ data: unknown; error: { message: string } | null }>) {
   let call = 0;
+  // Every neq filter, in call order: [column, value].
+  const neqs: Array<[string, unknown]> = [];
   return {
+    neqs,
     from: vi.fn().mockImplementation(() => ({
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
+      neq: vi.fn().mockImplementation(function (this: unknown, column: string, value: unknown) {
+        neqs.push([column, value]);
+        return this;
+      }),
       order: vi.fn().mockReturnThis(),
       limit: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn().mockImplementation(() => {
@@ -131,6 +138,40 @@ describe("isFreeRetryAvailable", () => {
     ]);
     const result = await isFreeRetryAvailable("med-1", "user-1", supabase as never);
     expect(result).toEqual({ available: false, eventId: null });
+  });
+
+  it("returns false when the latest failed event is itself a free retry", async () => {
+    const supabase = makeRetrySupabase([
+      { data: { id: "evt-2", status: "failed", is_free_retry: true }, error: null },
+      // Would say "no retry yet" if it were asked; it must not be.
+      { data: null, error: null },
+    ]);
+    const result = await isFreeRetryAvailable("med-1", "user-1", supabase as never);
+    expect(result).toEqual({ available: false, eventId: null });
+  });
+
+  it("returns true for a failed paid render with is_free_retry false", async () => {
+    const supabase = makeRetrySupabase([
+      { data: { id: "evt-1", status: "failed", is_free_retry: false }, error: null },
+      { data: null, error: null },
+    ]);
+    const result = await isFreeRetryAvailable("med-1", "user-1", supabase as never);
+    expect(result).toEqual({ available: true, eventId: "evt-1" });
+  });
+
+  it("skips refunded events on both reads, so a free retry refunded at start leaves it available", async () => {
+    const supabase = makeRetrySupabase([
+      // The latest event that isn't refunded: the failed paid render.
+      { data: { id: "evt-1", status: "failed", is_free_retry: false }, error: null },
+      // No retry of it other than the refunded one.
+      { data: null, error: null },
+    ]);
+    const result = await isFreeRetryAvailable("med-1", "user-1", supabase as never);
+    expect(result).toEqual({ available: true, eventId: "evt-1" });
+    expect(supabase.neqs).toEqual([
+      ["status", "refunded"],
+      ["status", "refunded"],
+    ]);
   });
 
   it("returns false when failed event already has a retry", async () => {
@@ -195,6 +236,16 @@ describe("reserveAudioGeneration", () => {
       { perUserCap: 3, globalCap: 500 },
     );
     expect(result).toEqual({ ok: false, reason: "invalid_retry" });
+  });
+
+  it("maps free_retry_used", async () => {
+    const supabase = makeRpcSupabase({ data: null, error: { message: "free_retry_used" } });
+    const result = await reserveAudioGeneration(
+      { userId: "u", meditationId: "m", retryOfEventId: "evt-free" },
+      supabase as never,
+      { perUserCap: 3, globalCap: 500 },
+    );
+    expect(result).toEqual({ ok: false, reason: "free_retry_used" });
   });
 
   it("rethrows unknown errors", async () => {
