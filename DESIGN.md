@@ -944,7 +944,11 @@ the conversation on the left, the script on the right.
   Ember. The daily chat ceiling is a Card with a Dusk clock icon, "You've reached
   today's message limit." and, in Dusk, when more can be sent; no Try again. When the
   latest script has no audio card yet, the notice offers a primary "Make the audio" that
-  opens the audio card in place, since the quick reply is itself a chat message. The
+  opens the audio card in place, since the quick reply is itself a chat message. A chat
+  that has reached its length cap is the same Card with a Dusk speech-bubbles icon, "This
+  conversation is as long as it can get." and, in Dusk, "Start a new meditation to keep
+  going.", with an outline **New meditation** button to `/create` (and the same "Make the
+  audio" offer). The
   monthly render cap is a Hairline-bordered 8px-radius notice with a Dusk calendar icon,
   on the studio's card and the meditation page's panel alike (`RenderCapNotice`). Both
   surfaces name the action **Make audio** and the unit a **render**.

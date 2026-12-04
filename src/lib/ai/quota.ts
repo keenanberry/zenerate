@@ -6,6 +6,36 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  */
 export const MAX_MESSAGE_CHARS = 4000;
 
+/**
+ * The longest a chat may get, in characters of what the model is sent
+ * (contextChars in src/lib/chat/context.ts: text, tool inputs and outputs,
+ * after earlier drafts are reduced to a stub). Past it, /api/chat refuses a
+ * new message before reserving a turn or calling the model, and the studio
+ * offers a new meditation.
+ *
+ * Every step of a turn (up to six) re-sends the whole history, and the daily
+ * ceiling counts turns, not tokens, so without a cap one long chat could
+ * spend the Anthropic budget on input alone. 120,000 characters is about
+ * 30-35k tokens: with the system prompt and tools, a step stays far below
+ * Anthropic's 100K-token long-context price tier. A step that has to write
+ * that much to the cache costs about $0.09 on Sonnet ($2.50/MTok), each
+ * later step reading it about $0.01, so input stays under ~$0.15 a turn even
+ * at the cap; with no cache hit at all it would be ~$0.45.
+ *
+ * Normal use never reaches it. A meditation is about four turns and 20-30k
+ * characters, the latest script included (up to 30k). With old drafts
+ * stubbed, a rewrite adds a couple of thousand characters, so the cap is
+ * dozens of revisions in one chat.
+ */
+export const MAX_CHAT_CONTEXT_CHARS = 120_000;
+
+/**
+ * The `code` of /api/chat's 409 when a chat has reached
+ * MAX_CHAT_CONTEXT_CHARS. Like DAILY_CHAT_LIMIT_CODE, the studio reads the
+ * status and this code, never the sentence.
+ */
+export const CHAT_LENGTH_LIMIT_CODE = "chat_length_limit";
+
 export function readPositiveInt(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined || raw === "") return fallback;
@@ -32,9 +62,10 @@ export function readPositiveInt(name: string, fallback: number): number {
  *   Measured on claude-sonnet-5-5 (ship 47) a writing turn costs $0.02-0.04,
  *   so one account tops out near $1 a day in practice.
  *
- *   Worst case: maxOutputTokens 8000 per step, 5 steps per turn
- *   (src/app/api/chat/route.ts) at $10/MTok output -> ~$0.40 a turn, ~$12 a
- *   day. Input tokens grow with the conversation and are not in that figure.
+ *   Worst case: maxOutputTokens 8000 per step, 6 steps per turn
+ *   (MAX_STEPS_PER_TURN, src/lib/chat/tools.ts) at $10/MTok output -> ~$0.48
+ *   a turn, ~$14 a day. Input tokens grow with the conversation and are not
+ *   in that figure; MAX_CHAT_CONTEXT_CHARS bounds them.
  *
  * A paid plan would raise this per user (paid-tier.md). The Anthropic spend
  * limit stays the hard backstop.
@@ -46,7 +77,7 @@ export function getDailyChatMessageLimit(): number {
 /**
  * Every account's turns together, per rolling 24 hours: the per-user ceiling
  * times the number of accounts is otherwise unbounded. At the worst case
- * above (~$0.40 a turn) the default is ~$800 a day; real turns cost a small
+ * above (~$0.48 a turn) the default is ~$960 a day; real turns cost a small
  * fraction of that. The Anthropic spend limit stays the hard backstop.
  */
 export function getGlobalDailyChatTurnLimit(): number {

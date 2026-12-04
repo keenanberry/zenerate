@@ -1,6 +1,6 @@
 import type { StudioUIMessage } from "@/lib/chat/tools";
 import type { Tag } from "@/lib/meditation/tags";
-import { DAILY_CHAT_LIMIT_CODE } from "@/lib/ai/quota";
+import { CHAT_LENGTH_LIMIT_CODE, DAILY_CHAT_LIMIT_CODE } from "@/lib/ai/quota";
 import { STREAM_FAILURE_TEXT } from "@/lib/chat/stream-errors";
 
 export type StudioPart = StudioUIMessage["parts"][number];
@@ -250,14 +250,16 @@ export function minutesLabel(seconds: number): string {
 export type ChatError =
   /** The per-user daily ceiling: an expected outcome, shown as a notice. */
   | { kind: "limit"; resetsAt: string | null }
+  /** The chat has reached its length cap: also expected, shown as a notice. */
+  | { kind: "full" }
   /** Anything else: one calm line and a way to try again. */
   | { kind: "failure"; message: string };
 
 /**
  * Read a failed request. The transport puts the response body in `message`,
  * which for /api/chat is `{ "error": "...", "code"?: "..." }`, and the status
- * in `statusCode`. The ceiling is told apart by its status and code, never by
- * its sentence.
+ * in `statusCode`. The ceiling and the length cap are told apart by their
+ * status and code, never by their sentence.
  */
 export function describeChatError(error: Error & { statusCode?: number }): ChatError {
   let message = error.message;
@@ -273,6 +275,7 @@ export function describeChatError(error: Error & { statusCode?: number }): ChatE
     const resetsAt = typeof body.resetsAt === "string" ? body.resetsAt : null;
     return { kind: "limit", resetsAt };
   }
+  if (error.statusCode === 409 && body?.code === CHAT_LENGTH_LIMIT_CODE) return { kind: "full" };
   if (typeof body?.error === "string") message = body.error;
   if (!message || message.startsWith("{") || message.length > 200) {
     message = STREAM_FAILURE_TEXT;

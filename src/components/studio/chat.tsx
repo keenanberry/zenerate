@@ -1,7 +1,19 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowUp, AudioLines, Clock, Loader2, RotateCcw, Square, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowUp,
+  AudioLines,
+  Clock,
+  Loader2,
+  MessagesSquare,
+  Plus,
+  RotateCcw,
+  Square,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { MeditationCover } from "@/components/meditation-cover";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -233,16 +245,24 @@ function Thinking() {
 }
 
 /**
- * The daily chat ceiling: an expected outcome, so a neutral Card like the
- * "still on its way" one rather than an Ember error, with when it resets and
- * no Try again (it could only be refused again). At the ceiling the
- * "Make the audio" reply is a chat message that cannot be sent, so when the
- * latest script has no audio card yet the notice opens the card itself.
+ * A limit the studio reached: an expected outcome, so a neutral Card like
+ * the "still on its way" one rather than an Ember error, and no Try again
+ * (it could only be refused again). A new message is what the limit refuses,
+ * and the "Make the audio" reply is one, so when the latest script has no
+ * audio card yet the notice opens the card itself.
  */
-function ChatLimitNotice({ resetsAt, offerAudio }: { resetsAt: string | null; offerAudio: boolean }) {
+function LimitNotice({
+  icon: Icon,
+  offerAudio,
+  action,
+  children,
+}: {
+  icon: LucideIcon;
+  offerAudio: boolean;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const { chatId, meditationId, addToolOutput } = useStudio();
-  // Read once, so the line does not change under the reader.
-  const [resetLine] = useState(() => chatLimitResetLine(resetsAt));
   const [showCard, setShowCard] = useState(false);
   const canMakeAudio = offerAudio && !!meditationId;
 
@@ -250,11 +270,8 @@ function ChatLimitNotice({ resetsAt, offerAudio }: { resetsAt: string | null; of
     <div className="space-y-3">
       <div role="status" className="space-y-3 rounded-xl border bg-card px-5 py-4 text-sm">
         <p className="flex gap-2.5">
-          <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="text-pretty">
-            You&apos;ve reached today&apos;s message limit.{" "}
-            <span className="text-muted-foreground">{resetLine}</span>
-          </span>
+          <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="text-pretty">{children}</span>
         </p>
         {canMakeAudio && !showCard && (
           <div className="space-y-3 pl-6.5">
@@ -267,11 +284,45 @@ function ChatLimitNotice({ resetsAt, offerAudio }: { resetsAt: string | null; of
             </Button>
           </div>
         )}
+        {action && <div className="pl-6.5">{action}</div>}
       </div>
       {canMakeAudio && showCard && (
         <AudioCard chatId={chatId} meditationId={meditationId} addToolOutput={addToolOutput} />
       )}
     </div>
+  );
+}
+
+/** The daily chat ceiling, with when it resets. */
+function ChatLimitNotice({ resetsAt, offerAudio }: { resetsAt: string | null; offerAudio: boolean }) {
+  // Read once, so the line does not change under the reader.
+  const [resetLine] = useState(() => chatLimitResetLine(resetsAt));
+  return (
+    <LimitNotice icon={Clock} offerAudio={offerAudio}>
+      You&apos;ve reached today&apos;s message limit.{" "}
+      <span className="text-muted-foreground">{resetLine}</span>
+    </LimitNotice>
+  );
+}
+
+/** The chat's length cap (MAX_CHAT_CONTEXT_CHARS): the way on is a new meditation. */
+function ChatFullNotice({ offerAudio }: { offerAudio: boolean }) {
+  return (
+    <LimitNotice
+      icon={MessagesSquare}
+      offerAudio={offerAudio}
+      action={
+        <Button asChild size="sm" variant="outline" className="gap-2">
+          <Link href="/create">
+            <Plus aria-hidden />
+            New meditation
+          </Link>
+        </Button>
+      }
+    >
+      This conversation is as long as it can get.{" "}
+      <span className="text-muted-foreground">Start a new meditation to keep going.</span>
+    </LimitNotice>
   );
 }
 
@@ -380,6 +431,7 @@ export function Chat({
           {error?.kind === "limit" && (
             <ChatLimitNotice resetsAt={error.resetsAt} offerAudio={offersAudioAtLimit(messages)} />
           )}
+          {error?.kind === "full" && <ChatFullNotice offerAudio={offersAudioAtLimit(messages)} />}
           {error?.kind === "failure" && (
             <div
               role="alert"

@@ -80,7 +80,8 @@ vi.mock("@/lib/ai/quota", async (importOriginal) => {
 
 import { POST } from "./route";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
-import { DAILY_CHAT_LIMIT_CODE } from "@/lib/ai/quota";
+import { CHAT_LENGTH_LIMIT_CODE, DAILY_CHAT_LIMIT_CODE, MAX_CHAT_CONTEXT_CHARS } from "@/lib/ai/quota";
+import { SUPERSEDED_SCRIPT } from "@/lib/chat/context";
 
 const CHAT_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -291,6 +292,106 @@ describe("POST /api/chat", () => {
     expect(call.maxOutputTokens).toBeGreaterThan(0);
     // setDetails must not run before the writeScript that creates the meditation.
     expect(call.providerOptions?.anthropic).toMatchObject({ disableParallelToolUse: true });
+  });
+
+  describe("what the model is sent of a long chat", () => {
+    function wrote(id: string, callId: string, script: string): StudioUIMessage {
+      return {
+        id,
+        role: "assistant",
+        parts: [
+          { type: "step-start" },
+          { type: "reasoning", text: "Plan the arc.", state: "done" },
+          {
+            type: "tool-writeScript",
+            toolCallId: callId,
+            state: "output-available",
+            input: { durationMinutes: 10, script },
+            output: { withinTarget: true, issues: [] },
+          },
+          { type: "text", text: "Here it is.", state: "done" },
+        ],
+      } as StudioUIMessage;
+    }
+    const history = [
+      userMessage("10 minutes to unwind", "msg-u1"),
+      wrote("msg-a1", "call-1", "First draft. ".repeat(200)),
+      userMessage("Make it warmer", "msg-u2"),
+      wrote("msg-a2", "call-2", "Second draft. ".repeat(200)),
+    ];
+
+    it("sends earlier drafts as a stub and earlier reasoning not at all, and saves the chat unchanged", async () => {
+      mockLoadMessages.mockResolvedValue(history);
+      const res = await POST(post({ chatId: CHAT_ID, message: userMessage("Shorter intro") }));
+      await drain(res);
+      const wire = JSON.stringify((model.current as MockLanguageModelV4).doStreamCalls[0].prompt);
+      expect(wire).not.toContain("First draft.");
+      expect(wire).toContain(SUPERSEDED_SCRIPT);
+      expect(wire).toContain("Second draft.");
+      expect(wire).not.toContain("Plan the arc.");
+      // The saved turn is only the new messages; the stored drafts are untouched.
+      const saved = mockSaveMessages.mock.calls.flatMap((c) => c[2] as StudioUIMessage[]);
+      expect(saved.map((m) => m.id)).not.toContain("msg-a1");
+      expect(history[1].parts).toContainEqual(expect.objectContaining({ input: { durationMinutes: 10, script: "First draft. ".repeat(200) } }));
+    });
+
+    it("puts cache breakpoints on the system prompt, the newest message and the user message before it", async () => {
+      mockLoadMessages.mockResolvedValue(history);
+      const res = await POST(post({ chatId: CHAT_ID, message: userMessage("Shorter intro") }));
+      await drain(res);
+      const prompt = (model.current as MockLanguageModelV4).doStreamCalls[0].prompt;
+      const marked = prompt.flatMap((m, i) =>
+        (m.providerOptions?.anthropic as { cacheControl?: unknown } | undefined)?.cacheControl ? [i] : [],
+      );
+      const userAt = prompt.flatMap((m, i) => (m.role === "user" ? [i] : []));
+      expect(marked).toEqual([0, userAt.at(-2), prompt.length - 1]);
+      expect(prompt.at(-1)?.providerOptions).toEqual({ anthropic: { cacheControl: { type: "ephemeral" } } });
+    });
+
+    // A chat of `pairs` long requests, each answered in a word.
+    function chatOf(pairs: number): StudioUIMessage[] {
+      return Array.from({ length: pairs }, (_, i) => [
+        userMessage("y".repeat(3500), `msg-u${i}`),
+        { id: `msg-a${i}`, role: "assistant", parts: [{ type: "text", text: "Noted." }] } as StudioUIMessage,
+      ]).flat();
+    }
+
+    it("refuses a new message past the chat's length cap, with its code, before reserving a turn or calling the model", async () => {
+      mockLoadMessages.mockResolvedValue(chatOf(Math.ceil(MAX_CHAT_CONTEXT_CHARS / 3500) + 1));
+      const spy = vi.spyOn(model.current as MockLanguageModelV4, "doStream");
+      const res = await POST(post({ chatId: CHAT_ID, message: userMessage("One more change") }));
+      expect(res.status).toBe(409);
+      const body = await res.json();
+      expect(body.code).toBe(CHAT_LENGTH_LIMIT_CODE);
+      expect(body.error).toBe("This conversation is as long as it can get. Start a new meditation to keep going.");
+      expect(mockReserve).not.toHaveBeenCalled();
+      expect(mockSaveMessages).not.toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("takes a new message in a chat just under the cap", async () => {
+      mockLoadMessages.mockResolvedValue(chatOf(Math.floor(MAX_CHAT_CONTEXT_CHARS / 3500) - 2));
+      const res = await POST(post({ chatId: CHAT_ID, message: userMessage("y".repeat(3500)) }));
+      expect(res.status).toBe(200);
+      await drain(res);
+      expect(mockReserve).toHaveBeenCalledTimes(1);
+    });
+
+    it("still runs the audio card's answer past the cap: it continues the turn that opened the card", async () => {
+      const card: StudioUIMessage = {
+        id: "msg-card",
+        role: "assistant",
+        parts: [{ type: "tool-offerAudio", toolCallId: "call-1", state: "input-available", input: {} }],
+      };
+      mockLoadMessages.mockResolvedValue([...chatOf(Math.ceil(MAX_CHAT_CONTEXT_CHARS / 3500) + 1), userMessage("Make the audio", "msg-last"), card]);
+      const answered = {
+        ...card,
+        parts: [{ ...card.parts[0], state: "output-available", output: { outcome: "dismissed" } }],
+      };
+      const res = await POST(post({ chatId: CHAT_ID, message: answered }));
+      expect(res.status).toBe(200);
+      await drain(res);
+    });
   });
 
   it("runs the studio model through the Gateway, from the bare id production sets", async () => {

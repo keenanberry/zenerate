@@ -221,6 +221,17 @@ describe("describeChatError", () => {
     });
   });
 
+  it("reads the chat's length cap from its status and code", () => {
+    expect(describeChatError(httpError(409, { error: "Any sentence at all", code: "chat_length_limit" }))).toEqual({
+      kind: "full",
+    });
+  });
+
+  it("does not take the length cap's code on another status for the cap", () => {
+    expect(describeChatError(httpError(500, { error: "Broke.", code: "chat_length_limit" })).kind).toBe("failure");
+    expect(describeChatError(httpError(409, { error: "Conflict." })).kind).toBe("failure");
+  });
+
   it("does not match the ceiling by its words", () => {
     const error = httpError(503, { error: "You've reached today's message limit in the studio." });
     expect(describeChatError(error).kind).toBe("failure");
