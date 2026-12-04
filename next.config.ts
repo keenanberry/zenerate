@@ -14,7 +14,26 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseIsLocal =
   !!supabaseUrl && ["127.0.0.1", "localhost", "[::1]"].includes(supabaseUrl.hostname);
 
+// Sent on every response (ZEN-37, before signups open). No page is meant to
+// be framed, so no other site can overlay a signed-in visitor's Library or a
+// meditation's publish and delete controls (clickjacking): `frame-ancestors`
+// for current browsers, X-Frame-Options for old ones. nosniff stops a browser
+// guessing a script out of an uploaded file. Referrer-Policy keeps the path
+// and query out of requests to other sites. Permissions-Policy turns off
+// device APIs nothing here uses. A full content security policy is later
+// work: the inline install script, Sentry and Supabase all need allowing.
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   images: {
     remotePatterns: supabaseUrl
       ? [

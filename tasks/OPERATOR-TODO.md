@@ -4,29 +4,62 @@ Everything left before signups open that only the operator can do: a phone, a da
 account, or a judgment call. Agents keep this file current. When you finish an item, tick it
 and add the date, or tell an agent and it will. Each item names the task file with the detail.
 
-Last updated: 2026-12-02. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
+Last updated: 2026-12-04. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
 
 ## Before signups open
 
-The launch-gate audit of 2026-12-02 checked every open item below; what it could check from
-outside is ticked with its evidence, and these four are all that is left. In this order:
+The launch-gate audit of 2026-12-02 left four items. The `/privacy` fix merged on
+2026-12-02 (#172, Gateway carries studio chats; #174, the chat-retention claim). The
+security review of 2026-12-04 (room ZEN-37) found nothing critical, but it adds the merges
+and repo settings below. All of these need you. In this order:
 
-1. **Read and merge the `/privacy` fix.** Since the Gateway PR (#166, 2026-11-30) every
-   studio conversation passes through Vercel's AI Gateway on its way to Anthropic, and
-   `/privacy` (dated November 21) still says the Gateway carries only cover descriptions.
-   An agent writes the change (room ZEN-20, follow-up T6); you read the copy and merge.
-2. **One studio chat in production**, on the phone: start a meditation and let the agent
+1. **Merge the ZEN-37 pull requests** after CI and review: the security fixes (headers,
+   avatar URL lock, Popular counts listeners; its migration deploys on merge) and the
+   studio chat cost bound. Neither needs a step from you beyond the merge.
+2. **GitHub → the repo → Settings** (a public repo; all free):
+   - Code security: turn on **Secret scanning**, **Push protection** and **Dependabot
+     alerts** (and security updates). On 2026-12-04 all were off.
+   - Rules → Rulesets → "main branch protection": add **Require a pull request** and
+     **Require status checks** with `check`. Today it blocks only deletion and force
+     pushes, and every push to `main` migrates production.
+3. **Two dashboard looks** the review could not do from a terminal:
+   - Vercel → the project → Settings → Git: **fork pull requests need authorization**
+     before they build (otherwise a fork's PR builds with Preview's variables).
+   - Supabase → the project → Branching: **off**, or its previews private. A preview
+     branch runs `supabase/seed.sql`, which makes `alice` and `bob` with `password123`.
+4. **One studio chat in production**, on the phone: start a meditation and let the agent
    write the script. Then Vercel → AI Gateway → Logs: the request shows provider
    `anthropic` and BYOK. Nobody has watched a production chat since #166, and the CLI
    cannot show it (Hobby keeps runtime logs for 30 minutes). BYOK itself is confirmed:
    a Gateway call with this project's token ran on `credentialType: "byok"` at cost 0.
-3. **Supabase → Organization → Usage:** write the storage and egress figures here, on the
+   Make one cover in that chat too: it closes the ZEN-25 check in section 5.
+5. **Supabase → Organization → Usage:** write the storage and egress figures here, on the
    day (section 8). The cycle reset on 30 Nov, so this is the first clean baseline, and
    it also covers the week-after look at cover egress (section 5).
-4. **Supabase → Auth → enable signups.** Authentication → Sign In / Providers → turn on
+6. **Decide on a CAPTCHA (your call; it doesn't block).** Throwaway accounts can use up the
+   shared caps: 9 accounts × 3 renders spend the month's global 25, and about 67 use the
+   2,000 daily chat turns. Email confirmation is on in production
+   (`mailer_autoconfirm: false`), which slows a script but doesn't stop one. Supabase has
+   CAPTCHA built in: create a free Cloudflare Turnstile site, paste its secret in
+   Supabase → Authentication → Attack Protection, and an agent adds the widget's token to
+   `/login`'s sign-up (both must land together, or sign-up fails). At 20–30 accounts,
+   watching the global counters may be enough.
+7. **Decide on photo moderation (your call).** `tasks/post-ship/image-moderation.md` is
+   marked "before signups open" and has not started: a profile photo shows to strangers
+   wherever a public profile's author line appears (Discover and meditation pages since
+   #177), and nothing checks what it is. The exposure is opt-in (only a profile set to
+   public shows its photo) and the avatar URL can now be only the user's own upload
+   (ZEN-37). Either open signups with the email report path and a takedown by hand, or
+   pick a checking provider (its "Decisions to make") and have an agent build it first.
+8. **Supabase → Auth → enable signups.** Authentication → Sign In / Providers → turn on
    "Allow new users to sign up", then Save. Check from any terminal:
    `curl -s https://xnvqjqobegcpkigkmoct.supabase.co/auth/v1/settings -H "apikey: <publishable key>"`
-   now shows `"disable_signup": false` (it was `true` on 2026-12-02).
+   now shows `"disable_signup": false` (2026-12-04: still `true`, with Google and email on).
+
+Checked from a terminal on 2026-12-04 (ZEN-37): the ZEN-25 migration is live
+(`cover_generation_events` exists and `reserve_cover_generation` takes `p_daily_cap`;
+called with the anon key it answers `permission denied`), and the `avatars` bucket is
+public, 1 MB, `image/webp` and `image/jpeg` only, and lists `[]` signed out.
 
 Nothing else in this file blocks signups. The other open items are phone polish (section
 4), Sentry's first real report, informational dashboard looks, and section 9.
@@ -414,8 +447,9 @@ given back. Set `PER_USER_DAILY_COVER_LIMIT` in Vercel to change it (unset means
 accounts in `QUOTA_EXEMPT_USER_IDS` skip it. At the cap the agent says in a sentence that
 today's covers are made and the meditation keeps its cover for now.
 
-- [ ] Right after the merge: Supabase → Database → Migrations shows
-      `20261202000000_cover_daily_cap` as applied. Until it has, the new code's call passes
+- [x] 2026-12-04 (applied; the one-cover check is part of item 1 of "Before signups open"): Supabase → Database → Migrations shows
+      `20261202000000_cover_daily_cap` as applied. Production's REST schema has
+      `cover_generation_events` and `reserve_cover_generation(p_meditation, p_daily_cap)`. Until it has, the new code's call passes
       `p_daily_cap` to a function that does not take it, so every `makeCover` fails (the
       designed cover stays and the agent says so) but nothing else breaks. Then make one
       cover in the studio and check it appears.
@@ -500,8 +534,9 @@ account (`/terms`, "Be decent") if it comes back.
       returns nothing (local Storage did; production's may be a newer version). With the
       project URL and the anon key from Supabase → Settings → API:
       `curl -s -X POST "$URL/storage/v1/object/list/avatars" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" -H "Content-Type: application/json" -d '{"prefix":""}'`
-      prints `[]`. 2026-12-02 (audit): it prints `[]`; the bucket's settings and policies
-      are still a dashboard look, and do not block signups.
+      prints `[]`. 2026-12-02 (audit): it prints `[]`. 2026-12-04: the bucket's settings
+      match (public, 1048576 bytes, `image/webp` and `image/jpeg`); the four policies are
+      still a dashboard look, and do not block signups.
 
 ## 6. Backups
 
@@ -582,7 +617,7 @@ account (`/terms`, "Be decent") if it comes back.
       free tier allows 5 image requests a minute and $5 a month, so a burst of new
       meditations drops covers: each gets the designed cover, and the agent retries once
       on that chat's next message.
-- [ ] Supabase → Auth → enable signups. (2026-12-02: still off, `"disable_signup": true`.)
+- [ ] Supabase → Auth → enable signups. (2026-12-04: still off, `"disable_signup": true`.)
 
 ## 9. After signups open
 

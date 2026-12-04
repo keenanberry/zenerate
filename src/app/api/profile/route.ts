@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createServiceClient } from "@/lib/supabase/service-role";
 import { PROFILE_COLUMNS, parseProfileUpdate } from "@/lib/profile/profile";
 import { avatarPublicBase, ownAvatarPath } from "@/lib/profile/avatar";
 
 /**
  * The signed-in user's own profile. Both methods run on the user's own
  * client, so RLS (select_own, update_own) and the column grants on
- * user_profiles hold even if this code were wrong. Every account has a row:
- * a trigger on auth.users creates it.
+ * user_profiles hold even if this code were wrong. The one exception is
+ * avatar_url: signed-in users hold no grant on it (20261204000000), so a
+ * direct PostgREST call cannot point it at an outside image, and this route
+ * writes it with the service role once the URL passes the own-folder check.
+ * Every account has a row: a trigger on auth.users creates it.
  */
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -66,9 +70,23 @@ export async function PATCH(request: Request) {
     return json({ error: "Upload a photo from your account page instead of linking one" }, 400);
   }
 
+  // Written first, so the row read back below already carries it.
+  const rest = { ...parsed.update };
+  delete rest.avatar_url;
+  if ("avatar_url" in parsed.update) {
+    const { error: avatarError } = await createServiceClient()
+      .from("user_profiles")
+      .update({ avatar_url: avatar ?? null })
+      .eq("id", user.id);
+    if (avatarError) {
+      console.error("Could not update profile photo:", avatarError);
+      return json({ error: "Could not save your profile" }, 500);
+    }
+  }
+
   const { data, error } = await supabase
     .from("user_profiles")
-    .update({ ...parsed.update, updated_at: new Date().toISOString() })
+    .update({ ...rest, updated_at: new Date().toISOString() })
     .eq("id", user.id)
     .select(PROFILE_COLUMNS)
     .maybeSingle();

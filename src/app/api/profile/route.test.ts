@@ -1,10 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockGetUser, mockRead, mockUpdate, filters } = vi.hoisted(() => ({
+const { mockGetUser, mockRead, mockUpdate, mockServiceUpdate, filters, serviceFilters } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockRead: vi.fn(),
   mockUpdate: vi.fn(),
+  mockServiceUpdate: vi.fn(),
   filters: [] as [string, unknown][],
+  serviceFilters: [] as [string, unknown][],
+}));
+
+// avatar_url is written with the service role (signed-in users hold no grant
+// on it): update(values).eq() resolves through mockServiceUpdate.
+vi.mock("@/lib/supabase/service-role", () => ({
+  createClient: () => ({
+    from: (table: string) => {
+      expect(table).toBe("user_profiles");
+      return {
+        update: (values: unknown) => ({
+          eq: (column: string, value: unknown) => {
+            serviceFilters.push([column, value]);
+            return mockServiceUpdate(values);
+          },
+        }),
+      };
+    },
+  }),
 }));
 
 // select().eq().maybeSingle() resolves through mockRead;
@@ -66,6 +86,8 @@ function patch(body: unknown) {
 
 beforeEach(() => {
   filters.length = 0;
+  serviceFilters.length = 0;
+  mockServiceUpdate.mockReset().mockResolvedValue({ error: null });
   mockGetUser.mockReset().mockResolvedValue({ data: { user: { id: USER } } });
   mockRead.mockReset().mockResolvedValue({ data: PROFILE, error: null });
   mockUpdate.mockReset().mockImplementation(async (values: object) => ({
@@ -127,14 +149,27 @@ describe("PATCH /api/profile", () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  it("accepts a photo uploaded to the caller's own avatars folder, and clearing it", async () => {
+  it("writes an uploaded photo with the service role, scoped to the caller, and clears it", async () => {
     const url = `${AVATARS}${USER}/abc.webp`;
     const res = await patch({ avatar_url: url });
     expect(res.status).toBe(200);
-    expect(mockUpdate.mock.calls[0][0].avatar_url).toBe(url);
+    expect(mockServiceUpdate).toHaveBeenCalledWith({ avatar_url: url });
+    expect(serviceFilters).toEqual([["id", USER]]);
+    // The user's own client never writes the column: it holds no grant on it.
+    expect(mockUpdate.mock.calls[0][0]).not.toHaveProperty("avatar_url");
 
     expect((await patch({ avatar_url: null })).status).toBe(200);
-    expect(mockUpdate.mock.calls[1][0].avatar_url).toBeNull();
+    expect(mockServiceUpdate).toHaveBeenLastCalledWith({ avatar_url: null });
+    expect(mockUpdate.mock.calls[1][0]).not.toHaveProperty("avatar_url");
+  });
+
+  it("answers 500, writing nothing else, when the photo write fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockServiceUpdate.mockResolvedValueOnce({ error: { message: "boom" } });
+    const res = await patch({ avatar_url: `${AVATARS}${USER}/abc.webp`, bio: "Hi" });
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toContain("boom");
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("refuses an avatar that is not an upload in the caller's own folder", async () => {
@@ -149,6 +184,7 @@ describe("PATCH /api/profile", () => {
       expect((await res.json()).error).toMatch(/photo/i);
     }
     expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockServiceUpdate).not.toHaveBeenCalled();
   });
 
   it("leaves a stored external avatar alone when other fields change", async () => {
@@ -159,6 +195,7 @@ describe("PATCH /api/profile", () => {
     const res = await patch({ bio: "Hi" });
     expect(res.status).toBe(200);
     expect(mockUpdate.mock.calls[0][0]).not.toHaveProperty("avatar_url");
+    expect(mockServiceUpdate).not.toHaveBeenCalled();
     expect((await res.json()).avatar_url).toBe("https://example.com/old.png");
   });
 
