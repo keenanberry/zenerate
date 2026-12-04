@@ -166,9 +166,8 @@ export async function POST(req: Request) {
   // for this chat's meditation since the message that asked for the card
   // (src/lib/chat/audio-start.ts), once per message. The click was the
   // person's move, not a message, and someone at the ceiling still sees the
-  // agent's line. The
-  // ledger is the service role's alone: nothing the owner can delete or edit
-  // changes the count.
+  // agent's line. The ledger is the service role's alone: nothing the owner
+  // can delete or edit changes the count.
   const service = createServiceClient();
   const asked = history.at(-2);
   const freeStart =
