@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@/lib/supabase/service-role";
 import { streamErrorText } from "@/lib/chat/stream-errors";
 import { loadChat, loadMessages, messageText, saveMessages, touchChat } from "@/lib/chat/store";
-import { answersWithStart, reservedRenderSince } from "@/lib/chat/audio-start";
+import { answersWithStart, claimStart, reservedRenderSince } from "@/lib/chat/audio-start";
 import {
   prepareStudioStep,
   MAX_STEPS_PER_TURN,
@@ -164,8 +164,9 @@ export async function POST(req: Request) {
   // exception: the audio card's "started" continuation, when it answers a
   // card this message held open and the server finds the render it reserved
   // for this chat's meditation since the message that asked for the card
-  // (src/lib/chat/audio-start.ts). The click was the person's move, not a
-  // message, and someone at the ceiling still sees the agent's line. The
+  // (src/lib/chat/audio-start.ts), once per message. The click was the
+  // person's move, not a message, and someone at the ceiling still sees the
+  // agent's line. The
   // ledger is the service role's alone: nothing the owner can delete or edit
   // changes the count.
   const service = createServiceClient();
@@ -181,7 +182,9 @@ export async function POST(req: Request) {
       chatId,
       meditationId: chat.meditation_id,
       askedId: asked.id,
-    }).catch(() => false));
+    }).catch(() => false)) &&
+    // Last, and atomically: of two such requests at once, one runs free.
+    (await claimStart(service, chatId, message).catch(() => false));
   const turn = freeStart ? ({ ok: true } as const) : await reserveChatTurn(service, user.id);
   if (!turn.ok) {
     // The per-user ceiling is an expected outcome, not an error: the studio

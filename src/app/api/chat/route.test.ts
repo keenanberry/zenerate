@@ -19,26 +19,34 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 // Messages and the turn ledger are written on the service role.
 // It also reads the two rows that tie an audio card's "started" answer to a
-// render: the message that asked for the card, and the audio ledger.
+// render (the message that asked for the card, and the audio ledger), and
+// claims the free continuation with a conditional update of the card's
+// message: `claimed` is whether that update matched a row.
 const { ledger } = vi.hoisted(() => ({
   ledger: {
     askedAt: null as string | null,
     events: [] as { id: string }[],
-    reads: [] as { table: string; filters: [string, string, unknown][] }[],
+    claimed: true,
+    reads: [] as { table: string; update?: unknown; filters: [string, ...unknown[]][] }[],
   },
 }));
 const SERVICE = {
   service: true,
   from(table: string) {
-    const read = { table, filters: [] as [string, string, unknown][] };
+    const read: (typeof ledger.reads)[number] = { table, filters: [] };
     ledger.reads.push(read);
     const builder = {
       select: () => builder,
+      update: (values: unknown) => ((read.update = values), builder),
       eq: (column: string, value: unknown) => (read.filters.push(["eq", column, value]), builder),
       neq: (column: string, value: unknown) => (read.filters.push(["neq", column, value]), builder),
       gte: (column: string, value: unknown) => (read.filters.push(["gte", column, value]), builder),
+      not: (column: string, op: string, value: unknown) => (read.filters.push(["not", column, op, value]), builder),
       limit: async () => ({ data: ledger.events, error: null }),
       maybeSingle: async () => ({ data: ledger.askedAt ? { created_at: ledger.askedAt } : null, error: null }),
+      // An update chain is awaited after .select().
+      then: (resolve: (value: unknown) => unknown) =>
+        resolve({ data: read.update && ledger.claimed ? [{ id: "claimed" }] : [], error: null }),
     };
     return builder;
   },
@@ -133,6 +141,7 @@ describe("POST /api/chat", () => {
     mockReserve.mockResolvedValue({ ok: true });
     ledger.askedAt = null;
     ledger.events = [];
+    ledger.claimed = true;
     ledger.reads = [];
   });
 
@@ -449,7 +458,31 @@ describe("POST /api/chat", () => {
               ["gte", "created_at", "2026-12-03T10:00:00.000Z"],
             ],
           },
+          {
+            // The claim: the card's message, only while it has no started card.
+            table: "chat_messages",
+            update: { parts: [stored.parts[0], answer] },
+            filters: [
+              ["eq", "id", stored.id],
+              ["eq", "chat_id", CHAT_ID],
+              [
+                "not",
+                "parts",
+                "cs",
+                JSON.stringify([{ type: "tool-offerAudio", state: "output-available", output: { outcome: "started" } }]),
+              ],
+            ],
+          },
         ]);
+      });
+
+      it("is counted when another request claimed the start first (two clicks at once)", async () => {
+        ledger.claimed = false;
+        mockReserve.mockResolvedValue({ ok: false, reason: "quota_exceeded", resetsAt: null });
+        const res = await POST(post({ chatId: CHAT_ID, message: started }));
+        expect(res.status).toBe(429);
+        expect(mockReserve).toHaveBeenCalledWith(SERVICE, "user-1");
+        expect((model.current as MockLanguageModelV4).doStreamCalls).toHaveLength(0);
       });
 
       it("still runs at the ceiling, with no 429", async () => {

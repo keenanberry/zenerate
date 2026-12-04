@@ -11,6 +11,9 @@ import type { StudioUIMessage } from "./tools";
  * have: anything that fails these checks is counted like any other turn.
  */
 
+/** A started card, as jsonb containment (`@>`) matches it inside `parts`. */
+const STARTED = { type: "tool-offerAudio", state: "output-available", output: { outcome: "started" } };
+
 function startedCards(message: StudioUIMessage): Set<string> {
   const ids = new Set<string>();
   for (const part of message.parts) {
@@ -61,4 +64,28 @@ export async function reservedRenderSince(
     .gte("created_at", askedAt)
     .limit(1);
   return !error && Array.isArray(events) && events.length > 0;
+}
+
+/**
+ * Claim the free continuation for `answered`: save its parts over the stored
+ * message, but only while the stored message still has no started card.
+ * Two "started" requests for the same message can both pass the checks above
+ * before either saves; Postgres re-checks the filter on the locked row, so
+ * only one update lands and only that request runs free. The others, like a
+ * failed write, answer false and are counted. `supabase` must be the
+ * service-role client (chat_messages is read-only to its owner).
+ */
+export async function claimStart(
+  supabase: SupabaseClient,
+  chatId: string,
+  answered: StudioUIMessage,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("chat_messages")
+    .update({ parts: answered.parts })
+    .eq("id", answered.id)
+    .eq("chat_id", chatId)
+    .not("parts", "cs", JSON.stringify([STARTED]))
+    .select("id");
+  return !error && Array.isArray(data) && data.length > 0;
 }

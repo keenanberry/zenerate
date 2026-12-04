@@ -97,10 +97,10 @@ export async function chatCeilingResetsAt(
 /**
  * Reserve one model turn in the chat_turns ledger, or say which ceiling
  * refused it. Every turn the model runs is one row, continuations included
- * (the route skips this only for a verified audio start), and the row is keyed by user, so deleting messages or chats refunds
- * nothing. `supabase` must be the service-role client: only it may call
- * reserve_chat_turn, which takes advisory locks so concurrent requests
- * cannot all pass one count.
+ * (the route skips this only for a verified audio start), and the row is
+ * keyed by user, so deleting messages or chats refunds nothing. `supabase`
+ * must be the service-role client: only it may call reserve_chat_turn, which
+ * takes advisory locks so concurrent requests cannot all pass one count.
  */
 export async function reserveChatTurn(
   supabase: SupabaseClient,
