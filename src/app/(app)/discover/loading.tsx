@@ -13,7 +13,10 @@ import { DiscoverLoadingBody } from "./loading-body";
  * category tiles are the page's own (none of them waits on data); only the
  * shelves pulse. Opened with filters, it pulses the results instead. The
  * search bar is drawn, not live: text typed into it would be lost when the
- * page replaces it, so it takes no focus until then.
+ * page replaces it, so it takes no focus until then. For the same reason the
+ * tiles come without their photos, which arrive with the page: a photo drawn
+ * here is a second <img> that a phone decodes and paints again, so the tiles
+ * flashed (ZEN-37).
  */
 export default function DiscoverLoading() {
   return (
@@ -34,7 +37,8 @@ export default function DiscoverLoading() {
       <DiscoverLoadingBody
         browse={
           <>
-            <CategoryGrid />
+            {/* The tiles without their photos: the page draws each photo once. */}
+            <CategoryGrid photos={false} />
             <ShelvesSkeleton />
           </>
         }

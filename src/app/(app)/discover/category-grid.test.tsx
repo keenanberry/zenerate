@@ -33,6 +33,12 @@ describe("CategoryGrid", () => {
     expect([...html.matchAll(/<img [^>]*alt="([^"]*)"/g)].every((m) => m[1] === "")).toBe(true);
   });
 
+  it("draws no photos with photos={false}", () => {
+    const bare = renderToStaticMarkup(<CategoryGrid photos={false} />);
+    expect(bare).not.toContain("<img");
+    expect([...bare.matchAll(/data-scrim/g)]).toHaveLength(DISCOVER_CATEGORIES.length);
+  });
+
   it("serves the photos as stored, not through Image Optimization", () => {
     expect(html).not.toContain("/_next/image");
   });
@@ -74,6 +80,17 @@ describe("CategoryTile", () => {
     );
     expect(tile.indexOf("<img")).toBeLessThan(tile.indexOf("data-scrim"));
     expect(tile.indexOf("data-scrim")).toBeLessThan(tile.indexOf(">Stress relief</span>"));
+  });
+
+  it("draws the ground, scrim and label without the photo when asked", () => {
+    const tile = renderToStaticMarkup(
+      <CategoryTile category={{ slug: "sleep", label: "Sleep", tags: ["sleep"] }} photo={false} />,
+    );
+    expect(tile).not.toContain("<img");
+    expect(tile).toContain("bg-night");
+    expect(tile).toContain("data-scrim");
+    expect(tile).toContain(">Sleep</span>");
+    expect(tile).toContain('href="/discover?category=sleep"');
   });
 
   it("falls back to the designed tile for a category without a photo", () => {
