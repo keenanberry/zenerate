@@ -2,8 +2,8 @@
  * One free retry per original failure (20261203000000_free_retry_once.sql)
  * against a real local Supabase: reserve_audio_generation grants a free retry
  * of a failed paid render, once, and refuses a free retry of a failed free
- * retry with 'free_retry_used'. isFreeRetryAvailable, which the cards read,
- * gives the same answer.
+ * retry with 'free_retry_used'. A free retry refunded at start doesn't use it
+ * up. isFreeRetryAvailable, which the cards read, gives the same answer.
  *
  * Opt-in, since CI has no database: start Supabase, apply the migrations
  * (`supabase migration up --local`, LOCAL ONLY), then
@@ -44,10 +44,13 @@ describe.skipIf(!enabled)("one free audio retry per original failure against loc
       p_global_cap: 1000000,
       p_retry_of: retryOf,
     });
-  const fail = async (eventId: string) => {
-    const { error } = await service.from("audio_generation_events").update({ status: "failed" }).eq("id", eventId);
+  const setStatus = async (eventId: string, status: "failed" | "refunded") => {
+    const { error } = await service.from("audio_generation_events").update({ status }).eq("id", eventId);
     if (error) throw error;
   };
+  const fail = (eventId: string) => setStatus(eventId, "failed");
+  // What the generate route does when the workflow won't start.
+  const refund = (eventId: string) => setStatus(eventId, "refunded");
   const events = async (meditation: string) => {
     const { data, error } = await service
       .from("audio_generation_events")
@@ -108,6 +111,36 @@ describe.skipIf(!enabled)("one free audio retry per original failure against loc
       { id: free.data, is_free_retry: true, retry_of: paid.data },
       { id: paidAgain.data, is_free_retry: false, retry_of: null },
     ]);
+  });
+
+  it("leaves the free retry available when it was refunded at start, and ends the chain when the next one fails", async () => {
+    const meditation = await newMeditation();
+    const paid = await reserve(meditation, null);
+    await fail(paid.data);
+
+    // The free retry's workflow would not start: the route refunds it.
+    const refunded = await reserve(meditation, paid.data);
+    expect(refunded.error).toBeNull();
+    await refund(refunded.data);
+
+    // It never ran, so the free retry is still there, here and in the card.
+    expect(await isFreeRetryAvailable(meditation, userId, service)).toEqual({
+      available: true,
+      eventId: paid.data,
+    });
+    const free = await reserve(meditation, paid.data);
+    expect(free.error).toBeNull();
+
+    // This one runs and fails: no more free retries, of either event.
+    await fail(free.data);
+    expect(await isFreeRetryAvailable(meditation, userId, service)).toEqual({
+      available: false,
+      eventId: null,
+    });
+    expect((await reserve(meditation, paid.data)).error?.message).toBe("invalid_retry");
+    expect((await reserve(meditation, free.data)).error?.message).toBe("free_retry_used");
+
+    expect((await events(meditation)).filter((e) => e.is_free_retry)).toHaveLength(2);
   });
 
   it("grants exactly one free retry per paid failure, even when the retry has not failed", async () => {

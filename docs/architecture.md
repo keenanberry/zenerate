@@ -112,7 +112,8 @@ genuine failure whole); only the route's own `refunded` events give a slot back.
 retry is one per original failure: `reserve_audio_generation` refuses a free retry of a free
 retry (`free_retry_used`, 20261203000000), and `isFreeRetryAvailable` gives the cards the
 same answer, so after a failed free retry both offer a paid **Try again** or the cap message
-(`src/lib/audio/failed-render.ts`).
+(`src/lib/audio/failed-render.ts`). A free retry refunded at start never ran, so both skip
+`refunded` rows and the free retry stays available.
 
 ## Draft Renders and Archived Versions
 

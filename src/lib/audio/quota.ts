@@ -109,8 +109,10 @@ export type FreeRetryStatus = {
 /**
  * One free retry per original failure: the latest event must be a failed
  * paid render with no retry yet. A failed free retry earns nothing more; the
- * next render is paid, against the monthly cap. The reserve RPC enforces the
- * same rule (20261203000000_free_retry_once.sql).
+ * next render is paid, against the monthly cap. Refunded events (a render
+ * that never started) are skipped on both reads, so a free retry refunded at
+ * start leaves the free retry available. The reserve RPC enforces the same
+ * rule (20261203000000_free_retry_once.sql).
  */
 export async function isFreeRetryAvailable(
   meditationId: string,
@@ -122,6 +124,7 @@ export async function isFreeRetryAvailable(
     .select("id, status, is_free_retry")
     .eq("meditation_id", meditationId)
     .eq("user_id", userId)
+    .neq("status", "refunded")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -137,6 +140,7 @@ export async function isFreeRetryAvailable(
     .from("audio_generation_events")
     .select("id")
     .eq("retry_of", latest.id)
+    .neq("status", "refunded")
     .limit(1)
     .maybeSingle();
 

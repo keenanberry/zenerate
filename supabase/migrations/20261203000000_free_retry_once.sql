@@ -1,4 +1,4 @@
--- One free retry per original failure.
+-- One free retry per original failure, and a refunded one doesn't use it.
 --
 -- reserve_audio_generation granted a free retry of any failed event that had
 -- no retry yet, free retries included. A failed free retry therefore earned
@@ -6,9 +6,15 @@
 -- must now be a paid render (is_free_retry = false); a retry of a free retry
 -- raises 'free_retry_used', so the caller can offer a paid render instead.
 --
+-- The other way round: a free retry whose start was refunded (the generate
+-- route refunds the slot when the workflow will not start, or when another
+-- request flipped the status first) never ran, yet its row still counted as
+-- "already retried", so the owner lost the free retry for nothing. A
+-- 'refunded' retry row no longer counts; one that ran and failed still does.
+--
 -- Same signature, security and grants as 20261030000058_launch_security.sql;
--- only the parent check changes. Backward compatible: callers that never
--- retry a free retry see no difference.
+-- only the two retry checks change. Backward compatible: callers that never
+-- retry a free retry or retry after a refund see no difference.
 
 create or replace function public.reserve_audio_generation(
   p_user_id uuid,
@@ -51,9 +57,11 @@ begin
         using errcode = 'P0005';
     end if;
 
+    -- A refunded retry never ran, so it doesn't spend the free retry.
     select id into v_existing_retry
       from public.audio_generation_events
       where retry_of = p_retry_of
+        and status <> 'refunded'
       limit 1;
 
     if v_existing_retry is not null then
