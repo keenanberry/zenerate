@@ -8,6 +8,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AccountAvatarLink } from "@/components/account-avatar-link";
 import { SignOutButton } from "@/components/sign-out-button";
+import { SignInLink } from "@/components/sign-in-link";
 import { cn } from "@/lib/utils";
 import { activeTab, type AppTab } from "@/lib/navigation/app-tabs";
 
@@ -120,10 +121,10 @@ export function Nav({
               </SignOutButton>
             ) : (
               <Button asChild variant="ghost" size="sm" className="gap-2">
-                <Link href="/login">
+                <SignInLink>
                   <LogIn className="h-4 w-4" aria-hidden />
                   Sign in
-                </Link>
+                </SignInLink>
               </Button>
             )}
           </div>

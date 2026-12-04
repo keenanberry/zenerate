@@ -14,19 +14,22 @@ import {
   setBookmark,
   setBookmarkOverride,
   setBookmarkPending,
-  signInHref,
   subscribeBookmarks,
 } from "@/lib/meditation/bookmark-state";
+import { signInHref, withBookmarkIntent } from "@/lib/auth/return-to";
 import { cn } from "@/lib/utils";
 
-function currentPath() {
-  return `${window.location.pathname}${window.location.search}`;
+/** Sign in, then back to this page, where the bookmark is saved (return-to.ts). */
+function signInToBookmark(meditationId: string) {
+  const here = `${window.location.pathname}${window.location.search}`;
+  return signInHref(withBookmarkIntent(here, meditationId));
 }
 
 /**
  * A meditation's bookmark (card ZEN-8), optimistic, as the heart is. The
  * state is shared by meditation id (bookmark-state.ts), so every control for
- * the same meditation agrees. Signed out, a tap goes to sign-in and back.
+ * the same meditation agrees. Signed out, a tap goes to sign-in and back,
+ * where the bookmark is saved (PendingBookmark).
  */
 export function useBookmark(meditationId: string, initialBookmarked: boolean, isSignedIn: boolean) {
   const router = useRouter();
@@ -46,7 +49,7 @@ export function useBookmark(meditationId: string, initialBookmarked: boolean, is
 
   async function toggle() {
     if (!isSignedIn) {
-      router.push(signInHref(currentPath()));
+      router.push(signInToBookmark(meditationId));
       return;
     }
     if (bookmarkPending(meditationId)) return;
@@ -66,7 +69,7 @@ export function useBookmark(meditationId: string, initialBookmarked: boolean, is
 
     setBookmarkOverride(meditationId, isBookmarked);
     if (result === "signed_out") {
-      router.push(signInHref(currentPath()));
+      router.push(signInToBookmark(meditationId));
     } else {
       // No success toast: the filled bookmark says it. A silent snap back
       // would read as a glitch, so the failure gets one.

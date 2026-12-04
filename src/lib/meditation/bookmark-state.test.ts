@@ -5,11 +5,11 @@ import {
   bookmarkPending,
   bookmarkTooltip,
   canBookmark,
+  forgetBookmarkOverride,
   resetBookmarkOverrides,
   setBookmark,
   setBookmarkOverride,
   setBookmarkPending,
-  signInHref,
   subscribeBookmarks,
 } from "./bookmark-state";
 
@@ -32,14 +32,6 @@ describe("labels", () => {
     expect(bookmarkLabel(true, "Evening Calm")).toBe("Remove Evening Calm from saved");
     expect(bookmarkLabel(false)).toBe("Save for later");
     expect(bookmarkLabel(true)).toBe("Remove from saved");
-  });
-});
-
-describe("signInHref", () => {
-  it("returns to the page, query and all", () => {
-    expect(signInHref("/discover?q=sleep&tag=rest")).toBe(
-      "/login?next=%2Fdiscover%3Fq%3Dsleep%26tag%3Drest",
-    );
   });
 });
 
@@ -94,6 +86,20 @@ describe("shared state", () => {
     setBookmarkPending("m1", false);
     expect(bookmarkPending("m1")).toBe(false);
     expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it("forgets one meditation's change, leaving the others", () => {
+    resetBookmarkOverrides();
+    setBookmarkOverride("m1", true);
+    setBookmarkOverride("m2", true);
+    const listener = vi.fn();
+    const unsubscribe = subscribeBookmarks(listener);
+    forgetBookmarkOverride("m1");
+    forgetBookmarkOverride("m1");
+    expect(bookmarkOverride("m1")).toBeUndefined();
+    expect(bookmarkOverride("m2")).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
 

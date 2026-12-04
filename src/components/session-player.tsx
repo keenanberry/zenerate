@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { SignInLink } from "@/components/sign-in-link";
 import {
   AudioLines,
   ChevronDown,
@@ -347,10 +347,10 @@ export function SessionPlayer({
                     Download
                   </a>
                 ) : (
-                  <Link href="/login">
+                  <SignInLink>
                     <Download />
                     Sign in to download
-                  </Link>
+                  </SignInLink>
                 )}
               </ResponsiveMenuItem>
               {isSignedIn && page && (

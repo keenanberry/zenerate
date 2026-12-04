@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "next/link";
+import { SignInLink } from "@/components/sign-in-link";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -161,9 +161,9 @@ export function AudioPlayer({
                         <Download className="h-4 w-4" />
                       </a>
                     ) : (
-                      <Link href="/login" aria-label="Sign in to download">
+                      <SignInLink aria-label="Sign in to download">
                         <Download className="h-4 w-4" />
-                      </Link>
+                      </SignInLink>
                     )}
                   </Button>
                 </TooltipTrigger>

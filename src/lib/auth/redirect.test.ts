@@ -18,7 +18,22 @@ describe("safeNextPath", () => {
     expect(safeNextPath(null, "/library")).toBe("/library");
   });
 
-  it.each(["https://evil.example", "//evil.example", "/\\evil.example", "library"])(
+  it("keeps a path with its query", () => {
+    expect(safeNextPath("/meditation/abc?bookmark=abc", "/library")).toBe(
+      "/meditation/abc?bookmark=abc",
+    );
+  });
+
+  it.each([
+    "https://evil.example",
+    "//evil.example",
+    "/\\evil.example",
+    "library",
+    "javascript:alert(1)",
+    "//evil.example/meditation/abc",
+    "/\t/evil.example",
+    "/\n/evil.example",
+  ])(
     "rejects %s",
     (next) => {
       expect(safeNextPath(next, "/library")).toBe("/library");
