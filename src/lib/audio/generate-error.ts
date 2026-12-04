@@ -8,7 +8,7 @@
  */
 export function generateErrorMessage(status: number, body: { error?: unknown; [key: string]: unknown }): string {
   if (typeof body.error === "string" && body.error.trim()) return body.error;
-  if (status === 429) return "Monthly limit reached";
+  if (status === 429) return "You've used this month's audio renders.";
   if (status === 503) return "Audio generation is temporarily unavailable. Try again shortly.";
   return "Failed to start audio generation";
 }

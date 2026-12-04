@@ -9,6 +9,7 @@ import { startRunOrRevert } from "@/lib/audio/start-run";
 import { DEFAULT_VOICE_ID, resolveVoiceId } from "@/lib/voices/catalog";
 import { getVoices } from "@/lib/voices/server";
 import { AMBIENCES, isAmbienceId } from "@/lib/meditation/ambience";
+import { MONTHLY_RENDER_CAP_CODE } from "@/lib/audio/render-cap";
 import { checkRenderScript, checkRenderSettings } from "@/lib/audio/render-bounds";
 
 export const maxDuration = 30;
@@ -145,8 +146,14 @@ export async function POST(req: Request) {
 
   if (!reserve.ok) {
     if (reserve.reason === "quota_exceeded") {
+      // An expected outcome: the panel and the card read the code and show
+      // the cap as a notice. Not logged.
       return NextResponse.json(
-        { error: "Monthly limit reached", remaining: 0 },
+        {
+          error: "You've used this month's audio renders.",
+          code: MONTHLY_RENDER_CAP_CODE,
+          remaining: 0,
+        },
         { status: 429 },
       );
     }

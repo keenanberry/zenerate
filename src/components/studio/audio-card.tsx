@@ -12,6 +12,9 @@ import { AudioProcessingStatus } from "@/components/audio-processing-status";
 import { AudioPlayer } from "@/components/audio-player";
 import { getAudioOffer, type AudioOffer } from "@/lib/audio/actions";
 import { generateErrorMessage } from "@/lib/audio/generate-error";
+import { isRenderCapResponse, rendersLeftLine } from "@/lib/audio/render-cap";
+import { RenderCapNotice } from "@/components/render-cap-notice";
+import { useStudio } from "@/components/studio/studio-context";
 import { choiceNote, resolveChoice } from "@/lib/audio/choices";
 import { getMeditationAudio } from "@/lib/meditation/actions";
 import { DEFAULT_VOICE_ID } from "@/lib/voices/catalog";
@@ -23,7 +26,13 @@ import type { StudioUIMessage } from "@/lib/chat/tools";
 type OfferAudioPart = Extract<StudioUIMessage["parts"][number], { type: "tool-offerAudio" }>;
 
 interface AudioCardProps {
-  part: OfferAudioPart;
+  /**
+   * The agent's offerAudio call this card answers. Absent when the studio
+   * shows the card on its own, as the way to make audio once the daily chat
+   * ceiling is reached: then a render answers nothing and there is no
+   * "Not now".
+   */
+  part?: OfferAudioPart;
   chatId: string;
   /** Null until the first writeScript has created the meditation. */
   meditationId: string | null;
@@ -34,18 +43,13 @@ function formatLength(seconds: number) {
   return `about ${Math.max(1, Math.round(seconds / 60))} min`;
 }
 
-function rendersLeft(quota: AudioOffer["quota"]) {
-  if (quota.unlimited) return "Unlimited renders";
-  if (quota.remaining === 0) return `No renders left this month`;
-  return `${quota.remaining} of ${quota.limit} renders left this month`;
-}
-
 /**
  * The `offerAudio` tool part: pick a voice, make the audio, watch it render,
  * then play it here. The agent only shows this card. A render starts on the
  * owner's click and nowhere else, and only then is the tool answered.
  */
 export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps) {
+  const { reportRenderStatus } = useStudio();
   const [offer, setOffer] = useState<AudioOffer | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [waveform, setWaveform] = useState<Waveform | null>(null);
@@ -83,8 +87,14 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
     refresh();
   }, [refresh]);
 
-  const awaitingAnswer = part.state === "input-available";
-  const dismissed = part.state === "output-available" && part.output.outcome === "dismissed";
+  // The chat hides the agent's "on its way" once this shows a failed render.
+  const renderStatus = offer?.status ?? null;
+  useEffect(() => {
+    if (renderStatus) reportRenderStatus(renderStatus);
+  }, [renderStatus, reportRenderStatus]);
+
+  const awaitingAnswer = !part || part.state === "input-available";
+  const dismissed = part?.state === "output-available" && part.output.outcome === "dismissed";
 
   async function start(body: Record<string, unknown>, answer: boolean) {
     if (!meditationId || startingRef.current) return;
@@ -100,6 +110,12 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        // The cap reached since the card loaded: not a failure. The refreshed
+        // offer has no renders left, and the card shows the notice.
+        if (isRenderCapResponse(res.status, data)) {
+          refresh();
+          return;
+        }
         throw new Error(generateErrorMessage(res.status, data));
       }
       setOffer(
@@ -111,7 +127,7 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
               current.draftRender || (current.status === "completed" && current.rendersDraft),
           },
       );
-      if (answer) {
+      if (answer && part) {
         addToolOutput({
           tool: "offerAudio",
           toolCallId: part.toolCallId,
@@ -134,6 +150,7 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
   }
 
   function dismiss() {
+    if (!part) return;
     addToolOutput({
       tool: "offerAudio",
       toolCallId: part.toolCallId,
@@ -153,11 +170,11 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
   // A free retry sends the voice and bed the owner picked, so a retried
   // revision is made with them rather than the current version's saved ones.
   const started =
-    part.state === "output-available" && part.output.outcome === "started" ? part.output : undefined;
+    part?.state === "output-available" && part.output.outcome === "started" ? part.output : undefined;
   const startedVoice = started?.voice;
   const startedAmbience = started?.ambience;
   // The agent's preselection, when it made one.
-  const suggestedAmbience = part.input?.ambience ?? undefined;
+  const suggestedAmbience = part?.input?.ambience ?? undefined;
 
   if (dismissed) {
     return (
@@ -293,9 +310,13 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
             />
           </div>
 
-          <p className="text-xs tabular-nums text-muted-foreground">
-            Runs {formatLength(offer.estimatedSeconds)} · {rendersLeft(offer.quota)}
-          </p>
+          {exhausted ? (
+            <RenderCapNotice limit={offer.quota.limit} resetsAt={offer.quota.resetsAt} />
+          ) : (
+            <p className="text-xs tabular-nums text-muted-foreground">
+              Runs {formatLength(offer.estimatedSeconds)} · {rendersLeftLine(offer.quota)}
+            </p>
+          )}
 
           {error && (
             <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3">
@@ -304,9 +325,11 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={dismiss} disabled={starting}>
-              Not now
-            </Button>
+            {part && (
+              <Button variant="ghost" onClick={dismiss} disabled={starting}>
+                Not now
+              </Button>
+            )}
             {/* While the render starts, the button stays at full strength with a
                 spinner. `disabled` would fade it to half opacity for the few
                 seconds the request takes, which read as a stuck overlay on a

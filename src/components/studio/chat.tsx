@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowUp, Loader2, RotateCcw, Square, TriangleAlert } from "lucide-react";
+import { ArrowUp, AudioLines, Clock, Loader2, RotateCcw, Square, TriangleAlert } from "lucide-react";
 import { MeditationCover } from "@/components/meditation-cover";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,14 +10,19 @@ import { MAKE_AUDIO_REPLY } from "@/lib/chat/replies";
 import type { StudioUIMessage } from "@/lib/chat/tools";
 import { cn } from "@/lib/utils";
 import {
+  audioStartedReplies,
+  chatLimitResetLine,
   latestDetails,
   minutesLabel,
+  offersAudioAtLimit,
   showsQuickReplies,
+  type ChatError,
   type CoverState,
   type Details,
   type Draft,
   type StudioPart,
 } from "./drafts";
+import { AudioCard } from "./audio-card";
 import { renderStudioPart } from "./parts";
 import { CoverPlaceholder } from "./script-canvas";
 import { QuickReplies } from "./quick-replies";
@@ -176,11 +181,13 @@ function Message({
   drafts,
   details,
   live,
+  renderStatus,
 }: {
   message: StudioUIMessage;
   drafts: Map<string, Draft>;
   details: Details | null;
   live: boolean;
+  renderStatus: string | null;
 }) {
   if (message.role === "user") {
     const text = message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
@@ -193,9 +200,14 @@ function Message({
     );
   }
 
+  // The card is the source of truth for a render. Once it shows a failure,
+  // the agent's "your audio is on its way" would contradict it, so it goes.
+  const superseded = renderStatus === "failed" ? audioStartedReplies(message) : null;
+
   return (
     <div className="space-y-3">
       {message.parts.map((part, i) => {
+        if (superseded?.has(i)) return null;
         const rendered = <MessagePart part={part} drafts={drafts} details={details} live={live} />;
         return rendered ? <div key={i}>{rendered}</div> : null;
       })}
@@ -220,13 +232,56 @@ function Thinking() {
   );
 }
 
+/**
+ * The daily chat ceiling: an expected outcome, so a neutral Card like the
+ * "still on its way" one rather than an Ember error, with when it resets and
+ * no Try again (it could only be refused again). At the ceiling the
+ * "Make the audio" reply is a chat message that cannot be sent, so when the
+ * latest script has no audio card yet the notice opens the card itself.
+ */
+function ChatLimitNotice({ resetsAt, offerAudio }: { resetsAt: string | null; offerAudio: boolean }) {
+  const { chatId, meditationId, addToolOutput } = useStudio();
+  // Read once, so the line does not change under the reader.
+  const [resetLine] = useState(() => chatLimitResetLine(resetsAt));
+  const [showCard, setShowCard] = useState(false);
+  const canMakeAudio = offerAudio && !!meditationId;
+
+  return (
+    <div className="space-y-3">
+      <div role="status" className="space-y-3 rounded-xl border bg-card px-5 py-4 text-sm">
+        <p className="flex gap-2.5">
+          <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="text-pretty">
+            You&apos;ve reached today&apos;s message limit.{" "}
+            <span className="text-muted-foreground">{resetLine}</span>
+          </span>
+        </p>
+        {canMakeAudio && !showCard && (
+          <div className="space-y-3 pl-6.5">
+            <p className="text-muted-foreground">
+              Your script is saved, and you can still make the audio from it.
+            </p>
+            <Button type="button" size="sm" onClick={() => setShowCard(true)} className="gap-2">
+              <AudioLines aria-hidden />
+              Make the audio
+            </Button>
+          </div>
+        )}
+      </div>
+      {canMakeAudio && showCard && (
+        <AudioCard chatId={chatId} meditationId={meditationId} addToolOutput={addToolOutput} />
+      )}
+    </div>
+  );
+}
+
 interface ChatProps {
   messages: StudioUIMessage[];
   drafts: Draft[];
   live: boolean;
   /** Waiting on the first token: nothing of the reply is on screen yet. */
   thinking: boolean;
-  error: { message: string; rateLimited: boolean } | null;
+  error: ChatError | null;
   /** The last saved message is a request with no reply: the turn may still be running. */
   unanswered: boolean;
   /** Sits above the conversation: the chat's title and Delete. */
@@ -258,6 +313,7 @@ export function Chat({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const { scrollToEnd } = useFollowScroll(scrollRef, contentRef);
+  const { renderStatus } = useStudio();
   const byId = new Map(drafts.map((d) => [d.toolCallId, d]));
   const details = latestDetails(messages);
 
@@ -290,7 +346,14 @@ export function Chat({
       >
         <div ref={contentRef} className="space-y-6 pb-6">
           {messages.map((message) => (
-            <Message key={message.id} message={message} drafts={byId} details={details} live={live} />
+            <Message
+              key={message.id}
+              message={message}
+              drafts={byId}
+              details={details}
+              live={live}
+              renderStatus={renderStatus}
+            />
           ))}
           {showsQuickReplies(messages, live) && (
             <QuickReplies
@@ -314,7 +377,10 @@ export function Chat({
               </Button>
             </div>
           )}
-          {error && (
+          {error?.kind === "limit" && (
+            <ChatLimitNotice resetsAt={error.resetsAt} offerAudio={offersAudioAtLimit(messages)} />
+          )}
+          {error?.kind === "failure" && (
             <div
               role="alert"
               className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/10 px-5 py-4 text-sm"

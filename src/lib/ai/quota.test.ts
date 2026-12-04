@@ -64,6 +64,17 @@ describe("reserveChatTurn", () => {
     return { rpc: vi.fn(() => Promise.resolve(result)) };
   }
 
+  function ledgerReturning(result: { data: unknown; error: { message: string } | null }) {
+    const query = {
+      select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      order: vi.fn(() => query),
+      range: vi.fn(() => query),
+      maybeSingle: vi.fn(() => Promise.resolve(result)),
+    };
+    return { from: vi.fn(() => query), query };
+  }
+
   it("reserves through reserve_chat_turn with both daily caps", async () => {
     process.env.PER_USER_DAILY_CHAT_MESSAGES = "7";
     process.env.MAX_GLOBAL_DAILY_CHAT_TURNS = "70";
@@ -77,9 +88,37 @@ describe("reserveChatTurn", () => {
     });
   });
 
-  it.each(["quota_exceeded", "global_cap_reached"])("maps %s to a refusal", async (reason) => {
-    const supabase = rpcReturning({ data: null, error: { message: reason } });
-    expect(await reserveChatTurn(supabase as never, "user-1")).toEqual({ ok: false, reason });
+  it("maps global_cap_reached to a refusal", async () => {
+    const supabase = rpcReturning({ data: null, error: { message: "global_cap_reached" } });
+    expect(await reserveChatTurn(supabase as never, "user-1")).toEqual({
+      ok: false,
+      reason: "global_cap_reached",
+    });
+  });
+
+  it("maps quota_exceeded to a refusal that says when the next turn frees up", async () => {
+    process.env.PER_USER_DAILY_CHAT_MESSAGES = "3";
+    const ledger = ledgerReturning({ data: { created_at: "2026-12-03T09:15:00.000Z" }, error: null });
+    const supabase = { ...rpcReturning({ data: null, error: { message: "quota_exceeded" } }), ...ledger };
+
+    expect(await reserveChatTurn(supabase as never, "user-1")).toEqual({
+      ok: false,
+      reason: "quota_exceeded",
+      resetsAt: "2026-12-04T09:15:00.000Z",
+    });
+    // The third-newest turn is the one that leaves the window first.
+    expect(ledger.query.range).toHaveBeenCalledWith(2, 2);
+    expect(ledger.query.eq).toHaveBeenCalledWith("user_id", "user-1");
+  });
+
+  it("still refuses at the ceiling when the ledger cannot be read", async () => {
+    const ledger = ledgerReturning({ data: null, error: { message: "boom" } });
+    const supabase = { ...rpcReturning({ data: null, error: { message: "quota_exceeded" } }), ...ledger };
+    expect(await reserveChatTurn(supabase as never, "user-1")).toEqual({
+      ok: false,
+      reason: "quota_exceeded",
+      resetsAt: null,
+    });
   });
 
   it("rethrows any other error", async () => {

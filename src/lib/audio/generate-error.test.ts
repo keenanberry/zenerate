@@ -17,7 +17,7 @@ describe("generateErrorMessage", () => {
 
   it("names the monthly limit on 429", () => {
     expect(generateErrorMessage(429, { error: "Monthly limit reached", remaining: 0 })).toBe("Monthly limit reached");
-    expect(generateErrorMessage(429, {})).toBe("Monthly limit reached");
+    expect(generateErrorMessage(429, {})).toBe("You've used this month's audio renders.");
   });
 
   it("falls back to a generic sentence only when the route said nothing", () => {

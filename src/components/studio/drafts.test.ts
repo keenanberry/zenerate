@@ -4,8 +4,11 @@ import {
   collectDrafts,
   currentCover,
   currentMeditationId,
+  audioStartedReplies,
+  chatLimitResetLine,
   describeChatError,
   latestDetails,
+  offersAudioAtLimit,
   minutesLabel,
   showsQuickReplies,
   trimPartialLine,
@@ -185,18 +188,160 @@ describe("minutesLabel", () => {
 });
 
 describe("describeChatError", () => {
-  it("reads the route's JSON body and flags a 429", () => {
-    const error = Object.assign(new Error(JSON.stringify({ error: "Take a breather." })), {
-      statusCode: 429,
+  function httpError(status: number, body: unknown) {
+    return Object.assign(new Error(JSON.stringify(body)), { statusCode: status });
+  }
+
+  it("reads the daily ceiling from its status and code, with its reset time", () => {
+    const error = httpError(429, {
+      error: "Any sentence at all",
+      code: "daily_chat_limit",
+      resetsAt: "2026-12-04T09:15:00.000Z",
     });
-    expect(describeChatError(error)).toEqual({ message: "Take a breather.", rateLimited: true });
+    expect(describeChatError(error)).toEqual({ kind: "limit", resetsAt: "2026-12-04T09:15:00.000Z" });
+  });
+
+  it("reads the ceiling without a reset time when the route could not tell", () => {
+    expect(describeChatError(httpError(429, { error: "x", code: "daily_chat_limit", resetsAt: null }))).toEqual({
+      kind: "limit",
+      resetsAt: null,
+    });
+  });
+
+  it("does not take a 429 without the code for the ceiling", () => {
+    expect(describeChatError(httpError(429, { error: "Too many requests." }))).toEqual({
+      kind: "failure",
+      message: "Too many requests.",
+    });
+  });
+
+  it("does not take the ceiling's code on another status for the ceiling", () => {
+    expect(describeChatError(httpError(500, { error: "Broke.", code: "daily_chat_limit" }))).toMatchObject({
+      kind: "failure",
+    });
+  });
+
+  it("does not match the ceiling by its words", () => {
+    const error = httpError(503, { error: "You've reached today's message limit in the studio." });
+    expect(describeChatError(error).kind).toBe("failure");
+  });
+
+  it("keeps a real failure's sentence, as a failure", () => {
+    expect(describeChatError(httpError(503, { error: "The studio is busy right now." }))).toEqual({
+      kind: "failure",
+      message: "The studio is busy right now.",
+    });
   });
 
   it("keeps a stream error's own sentence", () => {
     expect(describeChatError(new Error("Try sending that again."))).toEqual({
+      kind: "failure",
       message: "Try sending that again.",
-      rateLimited: false,
     });
+  });
+
+  it("replaces a raw body with a calm line", () => {
+    expect(describeChatError(new Error("{\"weird\":true}"))).toEqual({
+      kind: "failure",
+      message: "Something went wrong on our side. Try sending that again.",
+    });
+  });
+});
+
+describe("chatLimitResetLine", () => {
+  const pin = { locale: "en-US", timeZone: "America/Chicago" };
+  // 10:00 in Chicago.
+  const now = new Date("2026-12-03T16:00:00.000Z");
+
+  it("names a time later today", () => {
+    expect(chatLimitResetLine("2026-12-03T21:40:00.000Z", now, pin)).toBe("You can send more from 3:40 PM.");
+  });
+
+  it("says tomorrow when it frees up after midnight where the reader is", () => {
+    expect(chatLimitResetLine("2026-12-04T15:10:00.000Z", now, pin)).toBe(
+      "You can send more tomorrow from 9:10 AM.",
+    );
+  });
+
+  it("reads the day in the reader's time zone, not UTC", () => {
+    // 01:30 UTC on the 4th is 7:30 PM on the 3rd in Chicago.
+    expect(chatLimitResetLine("2026-12-04T01:30:00.000Z", now, pin)).toBe("You can send more from 7:30 PM.");
+  });
+
+  it("falls back to the window when the time is unknown", () => {
+    expect(chatLimitResetLine(null, now, pin)).toBe("You can send more within 24 hours.");
+    expect(chatLimitResetLine("not a date", now, pin)).toBe("You can send more within 24 hours.");
+  });
+
+  it("says now once the time has passed", () => {
+    expect(chatLimitResetLine("2026-12-03T15:00:00.000Z", now, pin)).toBe("You can send more now.");
+  });
+});
+
+describe("offersAudioAtLimit", () => {
+  const saved = {
+    type: "tool-writeScript",
+    toolCallId: "t1",
+    state: "output-available",
+    input: { durationMinutes: 10, script: "One." },
+    output,
+  } as const;
+  const card = { type: "tool-offerAudio", toolCallId: "c1", state: "input-available", input: {} } as const;
+  const request: StudioUIMessage = { id: "u", role: "user", parts: [{ type: "text", text: "longer" }] };
+
+  it("offers the audio for a saved script with no card since", () => {
+    expect(offersAudioAtLimit([assistant([saved]), request])).toBe(true);
+  });
+
+  it("does not when a card has come up since the script", () => {
+    expect(offersAudioAtLimit([assistant([saved]), assistant([card] as never), request])).toBe(false);
+  });
+
+  it("offers it again for a revision written after a card", () => {
+    const revision = { ...saved, toolCallId: "t2" };
+    expect(offersAudioAtLimit([assistant([saved, card] as never), assistant([revision]), request])).toBe(true);
+  });
+
+  it("does not before any script has saved", () => {
+    expect(offersAudioAtLimit([request])).toBe(false);
+  });
+});
+
+describe("audioStartedReplies", () => {
+  const started = {
+    type: "tool-offerAudio",
+    toolCallId: "c1",
+    state: "output-available",
+    input: {},
+    output: { outcome: "started" },
+  } as const;
+  const onItsWay = { type: "text", text: "Your audio is on its way." } as const;
+
+  it("marks the agent's reply after a card the person started", () => {
+    const message = assistant([{ type: "text", text: "Here's the card." }, started, { type: "step-start" }, onItsWay] as never);
+    expect([...audioStartedReplies(message)]).toEqual([3]);
+  });
+
+  it("leaves a card that was dismissed alone", () => {
+    const dismissed = { ...started, output: { outcome: "dismissed" } };
+    expect(audioStartedReplies(assistant([dismissed, onItsWay] as never)).size).toBe(0);
+  });
+
+  it("leaves a card still waiting for an answer alone", () => {
+    const open = { ...started, state: "input-available", output: undefined };
+    expect(audioStartedReplies(assistant([open, onItsWay] as never)).size).toBe(0);
+  });
+
+  it("stops at the next tool", () => {
+    const draft = {
+      type: "tool-writeScript",
+      toolCallId: "t9",
+      state: "output-available",
+      input: { durationMinutes: 10, script: "One." },
+      output,
+    };
+    const message = assistant([started, onItsWay, draft, { type: "text", text: "A new draft." }] as never);
+    expect([...audioStartedReplies(message)]).toEqual([1]);
   });
 });
 

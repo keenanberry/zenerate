@@ -1,5 +1,7 @@
 import type { StudioUIMessage } from "@/lib/chat/tools";
 import type { Tag } from "@/lib/meditation/tags";
+import { DAILY_CHAT_LIMIT_CODE } from "@/lib/ai/quota";
+import { STREAM_FAILURE_TEXT } from "@/lib/chat/stream-errors";
 
 export type StudioPart = StudioUIMessage["parts"][number];
 export type WriteScriptPart = Extract<StudioPart, { type: "tool-writeScript" }>;
@@ -244,24 +246,99 @@ export function minutesLabel(seconds: number): string {
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${minutes / 60} h`;
 }
 
+/** A failed chat request, as the studio shows it. */
+export type ChatError =
+  /** The per-user daily ceiling: an expected outcome, shown as a notice. */
+  | { kind: "limit"; resetsAt: string | null }
+  /** Anything else: one calm line and a way to try again. */
+  | { kind: "failure"; message: string };
+
 /**
- * Read a failed request into one calm line. The transport puts the response
- * body in `message`, which for /api/chat is `{ "error": "..." }`.
+ * Read a failed request. The transport puts the response body in `message`,
+ * which for /api/chat is `{ "error": "...", "code"?: "..." }`, and the status
+ * in `statusCode`. The ceiling is told apart by its status and code, never by
+ * its sentence.
  */
-export function describeChatError(error: Error & { statusCode?: number }): {
-  message: string;
-  rateLimited: boolean;
-} {
+export function describeChatError(error: Error & { statusCode?: number }): ChatError {
   let message = error.message;
+  type Body = { error?: unknown; code?: unknown; resetsAt?: unknown };
+  let body: Body | null = null;
   try {
-    const body = JSON.parse(error.message) as { error?: unknown };
-    if (typeof body.error === "string") message = body.error;
+    const parsed: unknown = JSON.parse(error.message);
+    if (parsed && typeof parsed === "object") body = parsed as Body;
   } catch {
     // Not JSON: a stream error carries the route's own sentence already.
   }
-  const rateLimited = error.statusCode === 429;
-  if (!rateLimited && (!message || message.startsWith("{") || message.length > 200)) {
-    message = "Something went wrong on our side. Try sending that again.";
+  if (error.statusCode === 429 && body?.code === DAILY_CHAT_LIMIT_CODE) {
+    const resetsAt = typeof body.resetsAt === "string" ? body.resetsAt : null;
+    return { kind: "limit", resetsAt };
   }
-  return { message, rateLimited };
+  if (typeof body?.error === "string") message = body.error;
+  if (!message || message.startsWith("{") || message.length > 200) {
+    message = STREAM_FAILURE_TEXT;
+  }
+  return { kind: "failure", message };
+}
+
+function dayKey(date: Date, timeZone?: string): string {
+  return date.toLocaleDateString("en-CA", { timeZone });
+}
+
+/**
+ * When the studio opens again after the daily ceiling, as a sentence. The
+ * ceiling is a rolling 24 hours, so the next turn can free up later today
+ * or tomorrow. `locale` and `timeZone` are the reader's own unless a test
+ * pins them.
+ */
+export function chatLimitResetLine(
+  resetsAt: string | null,
+  now: Date = new Date(),
+  { locale, timeZone }: { locale?: string; timeZone?: string } = {},
+): string {
+  const at = resetsAt ? new Date(resetsAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return "You can send more within 24 hours.";
+  if (at.getTime() <= now.getTime()) return "You can send more now.";
+  const time = at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", timeZone });
+  if (dayKey(at, timeZone) === dayKey(now, timeZone)) return `You can send more from ${time}.`;
+  return `You can send more tomorrow from ${time}.`;
+}
+
+/**
+ * Whether the ceiling's notice should offer the audio card itself: there is
+ * a saved script and no audio card has come up since it, so the "Make the
+ * audio" reply was the way forward, and at the ceiling that reply is a chat
+ * message that cannot be sent.
+ */
+export function offersAudioAtLimit(messages: StudioUIMessage[]): boolean {
+  let saved = false;
+  for (const message of messages) {
+    if (message.role !== "assistant") continue;
+    for (const part of message.parts) {
+      if (isWriteScript(part) && part.state === "output-available") saved = true;
+      else if (part.type === "tool-offerAudio") saved = false;
+    }
+  }
+  return saved;
+}
+
+/**
+ * The text parts of an assistant message that answer an audio card the
+ * person started: the agent's "your audio is on its way". The card is the
+ * source of truth for the render, so the studio hides these once the card
+ * shows the render failed, rather than leave a line that contradicts it.
+ */
+export function audioStartedReplies(message: StudioUIMessage): Set<number> {
+  const indexes = new Set<number>();
+  if (message.role !== "assistant") return indexes;
+  let afterStart = false;
+  message.parts.forEach((part, i) => {
+    if (part.type === "tool-offerAudio") {
+      afterStart = part.state === "output-available" && part.output.outcome === "started";
+    } else if (part.type === "text" && afterStart) {
+      indexes.add(i);
+    } else if (part.type.startsWith("tool-")) {
+      afterStart = false;
+    }
+  });
+  return indexes;
 }
