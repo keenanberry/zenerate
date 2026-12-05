@@ -86,6 +86,9 @@ export function AudioCard({ part, meditationId, addToolOutput }: AudioCardProps)
 
   useEffect(() => {
     // The card's state lives in the meditation, not the message.
+    // refresh() sets state only after its fetch resolves, never synchronously;
+    // eslint-plugin-react-hooks 7.1 follows the call into it and can't tell.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
   }, [refresh]);
 

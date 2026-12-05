@@ -444,7 +444,7 @@ describe("setDetails", () => {
   });
 
   it("still advertises tags as an array of the vocabulary", () => {
-    const schema = z.toJSONSchema(setDetailsInput, { io: "input" }) as {
+    const schema = z.toJSONSchema(setDetailsInput, { io: "input" }) as unknown as {
       properties: { tags: { type: string; items: { enum: string[] } } };
     };
     expect(schema.properties.tags.type).toBe("array");
