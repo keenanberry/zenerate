@@ -92,12 +92,30 @@ describe.skipIf(!enabled)("user profiles against local Supabase", () => {
     it("edits the profile columns", async () => {
       const { data, error } = await privateUser.client
         .from("user_profiles")
-        .update({ bio: "Hi", avatar_url: "https://example.com/a.png", updated_at: new Date().toISOString() })
+        .update({ bio: "Hi", updated_at: new Date().toISOString() })
         .eq("id", privateUser.id)
         .select("id");
       expect(error).toBeNull();
       expect(data).toHaveLength(1);
     });
+
+    // 20261204000000: only /api/profile/avatar, with the service role and
+    // after the moderation check, writes the photo.
+    it("may not set avatar_url, not even to an https URL", async () => {
+      const { error } = await privateUser.client
+        .from("user_profiles")
+        .update({ avatar_url: "https://example.com/a.png" })
+        .eq("id", privateUser.id);
+      expect(error?.code).toBe(PERMISSION_DENIED);
+    });
+
+    it.each(["http://example.com/a.png", "HTTPS://example.com/a.png"])(
+      "the avatar_url https check holds even for the service role (%s)",
+      async (value) => {
+        const { error } = await service.from("user_profiles").update({ avatar_url: value }).eq("id", privateUser.id);
+        expect(error?.code).toBe(CHECK_VIOLATION);
+      },
+    );
 
     it.each([
       ["id", randomUUID()],
@@ -128,8 +146,6 @@ describe.skipIf(!enabled)("user profiles against local Supabase", () => {
     });
 
     it.each([
-      ["avatar_url", "http://example.com/a.png"],
-      ["avatar_url", "HTTPS://example.com/a.png"],
       ["display_name", "x".repeat(51)],
       ["display_name", ""],
       ["bio", "x".repeat(301)],

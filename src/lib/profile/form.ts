@@ -3,7 +3,7 @@ import { parseProfileUpdate, type Profile, type ProfileUpdate } from "./profile"
 /**
  * What the account page's profile form holds: text as typed, plus the switch.
  * The photo is not a field: it saves on its own as soon as it is picked
- * (avatar-flow.ts), still through the same PATCH.
+ * (avatar-flow.ts), through /api/profile/avatar.
  */
 export interface ProfileFormValues {
   display_name: string;

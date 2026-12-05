@@ -1,11 +1,11 @@
 /**
  * Profile photos (docs/superpowers/specs/2026-11-21-avatar-upload-design.md).
  * The browser centre-crops a picked photo to one 512px WebP square (JPEG on
- * Safari, which cannot encode WebP) and uploads it to the public `avatars`
- * bucket at `<user id>/<random>.webp` (or `.jpg`);
- * the storage policies in the avatars_bucket migration let a user write only
- * under their own folder. Pure helpers here; the canvas step is
- * resize-avatar.ts.
+ * Safari, which cannot encode WebP) and sends it to POST /api/profile/avatar,
+ * which checks it (moderation.ts) and writes it with the service role to the
+ * public `avatars` bucket at `<user id>/<random>.webp` (or `.jpg`). Signed-in
+ * users hold no storage policy on the bucket (20261205000000). Pure helpers
+ * here; the canvas step is resize-avatar.ts.
  */
 
 export const AVATAR_BUCKET = "avatars";
@@ -36,7 +36,19 @@ export function centreSquare(width: number, height: number): { sx: number; sy: n
 export const AVATAR_TYPES = { "image/webp": "webp", "image/jpeg": "jpg" } as const;
 export type AvatarType = keyof typeof AVATAR_TYPES;
 
-/** Where a new photo goes: the user's folder (what the storage policies check) and a fresh name. */
+/**
+ * The photo's type from its first bytes, or null when it is neither format.
+ * The route trusts this, not the Content-Type a client sends: JPEG starts
+ * FF D8 FF; WebP is a RIFF container whose form type (bytes 8-11) is WEBP.
+ */
+export function sniffAvatarType(bytes: Uint8Array): AvatarType | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+  if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+/** Where a new photo goes: the user's folder and a fresh name, never reused. */
 export function avatarPath(userId: string, random: string, type: AvatarType = "image/webp"): string {
   return `${userId}/${random}.${AVATAR_TYPES[type]}`;
 }
@@ -50,8 +62,7 @@ export function avatarPublicBase(supabaseUrl: string): string {
  * The object path of `url` when it is a public URL in the avatars bucket,
  * directly in this user's folder; otherwise null. Only such a path is ever
  * deleted, so an external URL (an avatar from before uploads) or anything
- * outside the user's folder is left alone. The storage policies refuse those
- * deletes anyway; this keeps the client from trying.
+ * outside the user's folder is left alone, even by the service role.
  */
 export function ownAvatarPath(url: string | null, userId: string, bucketPublicBase: string): string | null {
   if (!url || !userId) return null;

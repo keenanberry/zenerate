@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy Policy</h1>
-      <p className="text-muted-foreground">Last updated: December 3, 2026</p>
+      <p className="text-muted-foreground">Last updated: December 5, 2026</p>
 
       <p>
         Zenerate is operated by Keenan Berry, an individual based in Missouri,
@@ -47,7 +47,11 @@ export default function PrivacyPage() {
           short bio and a profile photo. A photo you upload is cropped to a
           small square in your browser before it is sent, so the stored copy
           carries none of the original&rsquo;s metadata, such as where it was
-          taken. Your profile is private until you make it public; then anyone
+          taken. Before it is stored, the photo is sent to OpenAI&rsquo;s
+          moderation model, through Vercel&rsquo;s AI Gateway, for an
+          automatic safety check; a photo it refuses is not stored, and the
+          refusal is logged with your account id and the reason, never the
+          photo. Your profile is private until you make it public; then anyone
           can see your name, photo and bio. The photo is stored at an
           unlisted web address, so someone who already has that address can
           still open it while your profile is private. Replacing or removing
@@ -159,10 +163,12 @@ export default function PrivacyPage() {
         <li>
           <strong>Vercel</strong>: hosts the website and runs the audio
           processing, and its AI Gateway carries your conversation with the
-          agent to Anthropic and cover descriptions to the image model.
-          Receives technical data with every request, your conversation with
-          the agent each time it replies, your script while audio is being
-          produced, and the agent&rsquo;s description of each cover picture. (
+          agent to Anthropic, cover descriptions to the image model and
+          profile photos to OpenAI&rsquo;s moderation check. Receives
+          technical data with every request, your conversation with the agent
+          each time it replies, your script while audio is being produced,
+          the agent&rsquo;s description of each cover picture, and each
+          profile photo you upload. (
           <a href="https://vercel.com/legal/privacy-policy">
             Vercel privacy policy
           </a>
@@ -185,6 +191,17 @@ export default function PrivacyPage() {
           messages or script. (
           <a href="https://bfl.ai/legal/privacy-policy">
             Black Forest Labs privacy policy
+          </a>
+          )
+        </li>
+        <li>
+          <strong>OpenAI</strong>: the moderation model that checks each
+          profile photo before it is stored, reached through Vercel&rsquo;s AI
+          Gateway. Receives only the photo. OpenAI states that it does not
+          use data sent to its API to train its models, and that it keeps no
+          logs of moderation requests. (
+          <a href="https://openai.com/policies/privacy-policy">
+            OpenAI privacy policy
           </a>
           )
         </li>

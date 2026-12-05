@@ -8,7 +8,27 @@ import {
   avatarPublicBase,
   centreSquare,
   ownAvatarPath,
+  sniffAvatarType,
 } from "./avatar";
+
+describe("sniffAvatarType", () => {
+  const bytes = (...parts: (string | number[])[]) =>
+    new Uint8Array(parts.flatMap((p) => (typeof p === "string" ? [...Buffer.from(p)] : p)));
+
+  it("knows JPEG and WebP by their first bytes", () => {
+    expect(sniffAvatarType(bytes([0xff, 0xd8, 0xff, 0xe1]))).toBe("image/jpeg");
+    expect(sniffAvatarType(bytes("RIFF", [1, 2, 3, 4], "WEBPVP8 "))).toBe("image/webp");
+  });
+
+  it("null for anything else, however it is named", () => {
+    expect(sniffAvatarType(bytes([0x89], "PNG", [0x0d, 0x0a, 0x1a, 0x0a]))).toBeNull();
+    expect(sniffAvatarType(bytes("GIF89a"))).toBeNull();
+    expect(sniffAvatarType(bytes("RIFF", [1, 2, 3, 4], "WAVE"))).toBeNull();
+    expect(sniffAvatarType(bytes("<svg"))).toBeNull();
+    expect(sniffAvatarType(bytes([0xff, 0xd8]))).toBeNull();
+    expect(sniffAvatarType(new Uint8Array())).toBeNull();
+  });
+});
 
 describe("centreSquare", () => {
   it("landscape: the middle of the width", () => {
