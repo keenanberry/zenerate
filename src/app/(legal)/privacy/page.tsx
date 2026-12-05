@@ -214,6 +214,19 @@ export default function PrivacyPage() {
           )
         </li>
         <li>
+          <strong>Cloudflare Turnstile</strong>: checks that a person, not a
+          script, is signing in, creating an account or asking for a password
+          reset. On those pages, Cloudflare receives your IP address, browser
+          and device details and signals of how the page is used, and returns
+          a pass that the authentication provider checks. It never receives
+          your email address or password, and Zenerate uses it only for this
+          check. (
+          <a href="https://www.cloudflare.com/turnstile-privacy-policy/">
+            Cloudflare Turnstile privacy addendum
+          </a>
+          )
+        </li>
+        <li>
           <strong>Google</strong>: only if you choose to sign in with Google.
           Confirms who you are and sends Zenerate the details listed above. (
           <a href="https://policies.google.com/privacy">Google privacy policy</a>)

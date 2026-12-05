@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { resetPasswordRedirectUrl } from "@/lib/auth/redirect";
+import { authErrorMessage } from "@/lib/auth/errors";
+import { useCaptcha } from "@/components/captcha";
 import { AuthCard } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,22 +15,31 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const supabase = createClient();
+  const captcha = useCaptcha();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
 
-    // The result is deliberately ignored: any error ("no such user", "too soon")
-    // would tell a stranger whether an account exists for this address.
-    await supabase.auth
+    // The result is otherwise ignored: any error ("no such user", "too soon")
+    // would tell a stranger whether an account exists for this address. A refused
+    // CAPTCHA says nothing about the account, and means no email went, so say it.
+    const result = await supabase.auth
       .resetPasswordForEmail(email, {
         redirectTo: resetPasswordRedirectUrl(window.location.origin),
+        ...captcha.take(),
       })
-      .catch(() => undefined);
+      .catch(() => null);
 
-    setSent(true);
     setLoading(false);
+    if (result?.error?.code === "captcha_failed") {
+      setError(authErrorMessage(result.error));
+      return;
+    }
+    setSent(true);
   }
 
   if (sent) {
@@ -67,7 +78,23 @@ export default function ForgotPasswordPage() {
             required
           />
         </div>
-        <Button type="submit" size="lg" className="mt-2 w-full" disabled={loading}>
+        {captcha.widget}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {captcha.problem && (
+          <p aria-live="polite" className="text-sm text-muted-foreground">
+            {captcha.problem}
+          </p>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          className="mt-2 w-full"
+          disabled={loading || !captcha.ready}
+        >
           {loading ? "Sending..." : "Send reset link"}
         </Button>
       </form>

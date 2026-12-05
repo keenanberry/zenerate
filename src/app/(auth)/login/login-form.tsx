@@ -10,6 +10,7 @@ import { resetBookmarkOverrides } from "@/lib/meditation/bookmark-state";
 import { withoutBookmarkIntent } from "@/lib/auth/return-to";
 import { AuthCard } from "@/components/auth-card";
 import { GoogleMark } from "@/components/google-mark";
+import { useCaptcha } from "@/components/captcha";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,6 +62,8 @@ export function LoginForm({
   const codeInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const supabase = createClient();
+  // Google needs no token; every email and password call does once Supabase enforces it.
+  const captcha = useCaptcha();
 
   function show(nextStep: Step) {
     setStep(nextStep);
@@ -141,7 +144,7 @@ export function LoginForm({
     // which browser opens a link (the installed iPhone app would lose the session).
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: true },
+      options: { shouldCreateUser: true, ...captcha.take() },
     });
     setBusy(null);
     if (error) {
@@ -189,7 +192,11 @@ export function LoginForm({
     setError(null);
     setBusy("password");
     if (isSignUp) {
-      const { data, error } = await supabase.auth.signUp({ email, password });
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: captcha.take(),
+      });
       if (error) {
         setBusy(null);
         setError(authErrorMessage(error));
@@ -203,7 +210,11 @@ export function LoginForm({
         return;
       }
     } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+        options: captcha.take(),
+      });
       if (error) {
         setBusy(null);
         setError(authErrorMessage(error));
@@ -223,6 +234,11 @@ export function LoginForm({
       {notice && (
         <p aria-live="polite" className="text-sm text-muted-foreground">
           {notice}
+        </p>
+      )}
+      {captcha.problem && (
+        <p aria-live="polite" className="text-sm text-muted-foreground">
+          {captcha.problem}
         </p>
       )}
     </>
@@ -259,6 +275,8 @@ export function LoginForm({
               required
             />
           </div>
+          {/* Here for "Send a new code" below; the code itself needs no token. */}
+          {captcha.widget}
           {messages}
           <Button
             type="submit"
@@ -274,7 +292,7 @@ export function LoginForm({
           <button
             type="button"
             onClick={() => void sendCode("resend")}
-            disabled={busy !== null}
+            disabled={busy !== null || !captcha.ready}
             className="text-primary underline-offset-4 hover:underline disabled:opacity-50"
           >
             {busy === "resend" ? "Sending…" : "Send a new code"}
@@ -338,8 +356,14 @@ export function LoginForm({
               minLength={6}
             />
           </div>
+          {captcha.widget}
           {messages}
-          <Button type="submit" size="lg" className="mt-2 w-full" disabled={busy !== null}>
+          <Button
+            type="submit"
+            size="lg"
+            className="mt-2 w-full"
+            disabled={busy !== null || !captcha.ready}
+          >
             {busy === "password" && <Loader2 className="motion-safe:animate-spin" />}
             {isSignUp ? "Create account" : "Sign in"}
           </Button>
@@ -415,8 +439,14 @@ export function LoginForm({
               required
             />
           </div>
+          {captcha.widget}
           {messages}
-          <Button type="submit" size="lg" className="w-full" disabled={busy !== null}>
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full"
+            disabled={busy !== null || !captcha.ready}
+          >
             {busy === "email" && <Loader2 className="motion-safe:animate-spin" />}
             Continue with email
           </Button>

@@ -36,14 +36,36 @@ and repo settings below. All of these need you. In this order:
 5. **Supabase → Organization → Usage:** write the storage and egress figures here, on the
    day (section 8). The cycle reset on 30 Nov, so this is the first clean baseline, and
    it also covers the week-after look at cover egress (section 5).
-6. **Decide on a CAPTCHA (your call; it doesn't block).** Throwaway accounts can use up the
-   shared caps: 9 accounts × 3 renders spend the month's global 25, and about 67 use the
-   2,000 daily chat turns. Email confirmation is on in production
-   (`mailer_autoconfirm: false`), which slows a script but doesn't stop one. Supabase has
-   CAPTCHA built in: create a free Cloudflare Turnstile site, paste its secret in
-   Supabase → Authentication → Attack Protection, and an agent adds the widget's token to
-   `/login`'s sign-up (both must land together, or sign-up fails). At 20–30 accounts,
-   watching the global counters may be enough.
+6. **Turn on the CAPTCHA (Cloudflare Turnstile), in this order.** Throwaway accounts can
+   use up the shared caps: 9 accounts × 3 renders spend the month's global 25, and about 67
+   use the 2,000 daily chat turns. Email confirmation (`mailer_autoconfirm: false`) slows a
+   script but doesn't stop one. The widget is built (ZEN-37 PR): `/login` (emailed code,
+   password sign-in, sign-up, "Send a new code") and `/forgot-password` send a Turnstile
+   token when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set, and nothing when it isn't. Google
+   sign-in needs none. **Order matters:** once Supabase enforces CAPTCHA, every request
+   without a token is refused, so the widget must be live in production first, or nobody
+   can sign in by email.
+   1. Cloudflare dashboard → Turnstile → Add widget (free). Name `Zenerate`; hostnames
+      `www.zeneratestudio.com` and `zeneratestudio.com`; widget mode **Managed**; no
+      pre-clearance. Copy the **site key** and the **secret key**.
+   2. Vercel → the project → Settings → Environment Variables: add
+      `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = the site key, for **Production** and **Preview**.
+      Preview URLs are `*.vercel.app`, which the widget's hostnames don't cover, so there
+      the widget can't run: the page says so and sends the request without a token. That
+      works until step 5; after it, email sign-in on a preview URL is refused wherever
+      Preview talks to the production Supabase project. Add a preview hostname to the
+      widget then if you need one.
+   3. Merge the CAPTCHA pull request after CI and review.
+   4. Wait for that production deploy to finish (Vercel → Deployments: Ready). The value is
+      inlined at build time, so a deploy started before step 2 has no widget; redeploy if
+      so. Check: open `https://www.zeneratestudio.com/login` signed out; DevTools →
+      Network shows `challenges.cloudflare.com` loading, and "Continue with email" becomes
+      clickable after a moment.
+   5. Only then: Supabase → Authentication → Attack Protection → Enable Captcha protection
+      → provider **Turnstile** → paste the **secret key** → Save.
+   6. Check: sign in on the phone with an emailed code, and request a password reset. Both
+      work. If email sign-in breaks, turn Captcha protection off again in Supabase first
+      (that restores sign-in at once), then look.
 7. **Merge the photo moderation PR (ZEN-37), then check one upload in production.** Profile
    photos now go through `POST /api/profile/avatar`, which checks each one with OpenAI's
    free moderation model (`omni-moderation-latest`) through the **AI Gateway** before
