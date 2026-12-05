@@ -4,7 +4,7 @@ Everything left before signups open that only the operator can do: a phone, a da
 account, or a judgment call. Agents keep this file current. When you finish an item, tick it
 and add the date, or tell an agent and it will. Each item names the task file with the detail.
 
-Last updated: 2026-12-04. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
+Last updated: 2026-12-05. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
 
 ## Before signups open
 
@@ -44,13 +44,22 @@ and repo settings below. All of these need you. In this order:
    Supabase → Authentication → Attack Protection, and an agent adds the widget's token to
    `/login`'s sign-up (both must land together, or sign-up fails). At 20–30 accounts,
    watching the global counters may be enough.
-7. **Decide on photo moderation (your call).** `tasks/post-ship/image-moderation.md` is
-   marked "before signups open" and has not started: a profile photo shows to strangers
-   wherever a public profile's author line appears (Discover and meditation pages since
-   #177), and nothing checks what it is. The exposure is opt-in (only a profile set to
-   public shows its photo) and the avatar URL can now be only the user's own upload
-   (ZEN-37). Either open signups with the email report path and a takedown by hand, or
-   pick a checking provider (its "Decisions to make") and have an agent build it first.
+7. **Merge the photo moderation PR (ZEN-37), then check one upload in production.** Profile
+   photos now go through `POST /api/profile/avatar`, which checks each one with OpenAI's
+   free moderation model (`omni-moderation-latest`) through the **AI Gateway** before
+   storing it, and caps uploads at 10 per user per day. It needs **no new key**: it uses
+   the same Gateway credential as the studio chat (the deployment's OIDC token), so there is
+   nothing to set in Vercel before merging. Its migration deploys on merge and drops the
+   browser's storage policies on `avatars`, so the old direct upload stops working the
+   moment it applies; the new code ships in the same merge. Production refuses every photo
+   ("Photo uploads are paused") if it ever has no Gateway credential, rather than store one
+   unchecked. After the merge, on the phone: Account → Add photo, pick an ordinary photo,
+   and it saves. Then Vercel → AI Gateway → Logs shows an `omni-moderation-latest` request
+   (check its cost: OpenAI's endpoint is free, but confirm the Gateway does not bill it, or
+   whether it wants an OpenAI BYOK key like Anthropic's). Rejections log in Vercel's runtime
+   logs as `Profile photo rejected by moderation` with the user id and categories, never
+   the photo. Taking down a photo by hand: "When a report arrives", below. Detail:
+   `tasks/post-ship/image-moderation.md`.
 8. **Supabase → Auth → enable signups.** Authentication → Sign In / Providers → turn on
    "Allow new users to sign up", then Save. Check from any terminal:
    `curl -s https://xnvqjqobegcpkigkmoct.supabase.co/auth/v1/settings -H "apikey: <publishable key>"`
@@ -526,17 +535,35 @@ It leaves `/discover` and its page at once; the sitemap drops it within the hour
 can make it public again from the "…" menu, so email them, and delete the meditation or the
 account (`/terms`, "Be decent") if it comes back.
 
+**A profile photo.** Photos are checked automatically at upload, but a check can miss. To
+take one down, find the user id (Supabase → Authentication → Users, by email, or from the
+photo's URL: `…/storage/v1/object/public/avatars/<user id>/<file>`), then in the SQL editor
+(production):
+
+```sql
+-- Clear the photo; it stops showing at once. Note the old URL first.
+select avatar_url from public.user_profiles where id = '<user id>';
+update public.user_profiles set avatar_url = null where id = '<user id>';
+```
+
+Then delete the file: Supabase → Storage → `avatars` → the folder named with the user id →
+select the file → Delete. (From a terminal with the service-role key instead:
+`curl -X DELETE "$URL/storage/v1/object/avatars/<user id>/<file>" -H "apikey: $SERVICE" -H "Authorization: Bearer $SERVICE"`.)
+Browser and CDN caches may show the old file briefly. The user can upload another photo,
+which is checked again; if it comes back, delete the account (`/terms`, "Be decent").
+
 - [ ] After the avatar upload PR merges (its migration deploys with it): Supabase → Storage
-      shows an `avatars` bucket, public, 1 MB limit, `image/webp` and `image/jpeg` allowed,
-      with four policies on `storage.objects` named `avatars: owner …` (read, upload, update,
-      delete). After the iPhone check in section 4, the bucket holds one file in your user's
+      shows an `avatars` bucket, public, 1 MB limit, `image/webp` and `image/jpeg` allowed.
+      Since the photo moderation PR (20261205000000) there are **no** `avatars: owner …`
+      policies on `storage.objects`: the server writes every photo with the service role. After the iPhone check in section 4, the bucket holds one file in your user's
       folder (the replaced and removed ones are gone). Signed out, listing the bucket root
       returns nothing (local Storage did; production's may be a newer version). With the
       project URL and the anon key from Supabase → Settings → API:
       `curl -s -X POST "$URL/storage/v1/object/list/avatars" -H "apikey: $ANON" -H "Authorization: Bearer $ANON" -H "Content-Type: application/json" -d '{"prefix":""}'`
       prints `[]`. 2026-12-02 (audit): it prints `[]`. 2026-12-04: the bucket's settings
-      match (public, 1048576 bytes, `image/webp` and `image/jpeg`); the four policies are
-      still a dashboard look, and do not block signups.
+      match (public, 1048576 bytes, `image/webp` and `image/jpeg`); that no policies remain
+      after the moderation PR is a dashboard look (Storage → Policies), and does not block
+      signups.
 
 ## 6. Backups
 

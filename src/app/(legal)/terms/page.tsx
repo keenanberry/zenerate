@@ -8,7 +8,7 @@ export default function TermsPage() {
   return (
     <>
       <h1>Terms of Service</h1>
-      <p className="text-muted-foreground">Last updated: October 25, 2026</p>
+      <p className="text-muted-foreground">Last updated: December 5, 2026</p>
 
       <p>
         Zenerate is a free hobby project run by Keenan Berry, an individual,
@@ -38,12 +38,17 @@ export default function TermsPage() {
         a meditation public, show and play it to anyone who visits Zenerate.
       </p>
 
-      <h2>Be decent</h2>
+      <h2 id="be-decent">Be decent</h2>
       <p>
         Do not use Zenerate for anything illegal, hateful, sexually explicit,
         harassing, or that encourages violence or self-harm. Do not abuse the
         service or get around its usage limits. I may remove any content or
         close any account at my discretion.
+      </p>
+      <p>
+        Profile photos are checked automatically when you upload them, and a
+        photo the check refuses is not stored. The check is not perfect, so
+        these rules still apply to every photo it lets through.
       </p>
       <p>
         To report a public meditation that breaks these rules, choose Report

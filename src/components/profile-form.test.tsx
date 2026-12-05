@@ -61,6 +61,12 @@ describe("ProfileForm", () => {
     expect(html).not.toContain("Add photo");
   });
 
+  it("says photos are checked, linking to the Terms' rules", () => {
+    const html = render(NEW_ACCOUNT);
+    expect(html).toContain("Photos are checked automatically. Keep it appropriate. See the");
+    expect(html).toMatch(/<a[^>]*href="\/terms#be-decent"[^>]*>Terms<\/a>/);
+  });
+
   it("the photo buttons are never `disabled`, so focus stays on them while a photo saves", () => {
     const html = render({ ...NEW_ACCOUNT, avatar_url: "https://example.com/a.png" });
     const photoButtons = html.match(/<button[^>]*>(?:(?!<\/button>).)*(?:Change photo|Remove)<\/button>/g) ?? [];

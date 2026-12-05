@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,10 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { AVATAR_BUCKET, avatarPublicBase } from "@/lib/profile/avatar";
-import { changeAvatar, removeAvatar, type AvatarDeps } from "@/lib/profile/avatar-flow";
+import {
+  changeAvatar,
+  deleteAvatar,
+  removeAvatar,
+  uploadAvatar,
+  type AvatarDeps,
+} from "@/lib/profile/avatar-flow";
 import { resizeAvatar } from "@/lib/profile/resize-avatar";
 import { PROFILE_LIMITS, type Profile } from "@/lib/profile/profile";
 import {
@@ -28,26 +33,17 @@ import {
 /**
  * The owner's profile on /account: name, bio and the opt-in public switch,
  * saved together through PATCH /api/profile, and the photo, which saves on
- * its own as soon as it is picked or removed (src/lib/profile/avatar-flow.ts).
+ * its own as soon as it is picked or removed (src/lib/profile/avatar-flow.ts),
+ * through /api/profile/avatar, which checks it before storing it.
  * Seeded from the server; a save replaces the seed with what the API stored.
  */
 
-/** The browser's pieces of the photo flow: its Supabase session, canvas and PATCH. */
-function browserAvatarDeps(userId: string): AvatarDeps {
-  const bucket = createClient().storage.from(AVATAR_BUCKET);
-  return {
-    userId,
-    publicBase: avatarPublicBase(process.env.NEXT_PUBLIC_SUPABASE_URL!),
-    storage: {
-      upload: (path, body, options) => bucket.upload(path, body, options),
-      remove: (paths) => bucket.remove(paths),
-      publicUrl: (path) => bucket.getPublicUrl(path).data.publicUrl,
-    },
-    save: (body) => saveProfile(body),
-    resize: resizeAvatar,
-    random: () => crypto.randomUUID(),
-  };
-}
+/** The browser's pieces of the photo flow: its canvas and the avatar route. */
+const browserAvatarDeps: AvatarDeps = {
+  upload: (photo) => uploadAvatar(photo),
+  remove: () => deleteAvatar(),
+  resize: resizeAvatar,
+};
 
 export function ProfileForm({ profile, email }: { profile: Profile; email: string | null }) {
   const [saved, setSaved] = useState(() => toFormValues(profile));
@@ -98,9 +94,10 @@ export function ProfileForm({ profile, email }: { profile: Profile; email: strin
     if (photoBusy.current) return;
     photoBusy.current = true;
     setPhotoWork(work);
-    const deps = browserAvatarDeps(profile.id);
     const result =
-      work === "change" && file ? await changeAvatar(file, avatarUrl, deps) : await removeAvatar(avatarUrl, deps);
+      work === "change" && file
+        ? await changeAvatar(file, browserAvatarDeps)
+        : await removeAvatar(browserAvatarDeps);
     photoBusy.current = false;
     setPhotoWork(null);
     // A failure leaves the old photo showing; the toast says why.
@@ -179,6 +176,13 @@ export function ProfileForm({ profile, email }: { profile: Profile; email: strin
               if (file) void onPhoto("change", file);
             }}
           />
+          <p className="max-w-[60ch] text-xs text-muted-foreground">
+            Photos are checked automatically. Keep it appropriate. See the{" "}
+            <Link href="/terms#be-decent" className="text-primary underline-offset-4 hover:underline">
+              Terms
+            </Link>
+            .
+          </p>
         </div>
       </div>
 

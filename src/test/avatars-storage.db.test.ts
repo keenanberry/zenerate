@@ -1,7 +1,13 @@
 /**
- * The avatars bucket and its storage policies (20261121000000_avatars_bucket.sql),
- * against a real local Supabase: Storage enforces the bucket limits and
- * Postgres the RLS on storage.objects, so only a running stack can prove them.
+ * The avatars bucket (20261121000000_avatars_bucket.sql) and the server-only
+ * upload path (20261205000000_avatar_uploads_through_server.sql), against a
+ * real local Supabase: Storage enforces the bucket limits and Postgres the
+ * RLS on storage.objects, so only a running stack can prove them.
+ *
+ * Since 20261205000000 a signed-in user holds no storage policy on the bucket:
+ * every photo is written by POST /api/profile/avatar with the service role,
+ * after the moderation check, so a user's own JWT must not be able to upload,
+ * overwrite, delete or list anything, not even in their own folder.
  *
  * Opt-in, since CI has no database: start Supabase, apply the migrations
  * (`supabase migration up --local`, or `supabase db reset`, LOCAL ONLY), then
@@ -54,6 +60,14 @@ describe.skipIf(!enabled)("avatars bucket against local Supabase", () => {
     return data.some((o) => o.name === name);
   }
 
+  /** A photo in the user's folder, written as the route writes it. */
+  async function serverUpload(userId: string) {
+    const path = avatarPath(userId, randomUUID());
+    const { error } = await service.storage.from(AVATAR_BUCKET).upload(path, WEBP, { contentType: "image/webp" });
+    if (error) throw error;
+    return path;
+  }
+
   beforeAll(async () => {
     service = createClient(url, serviceKey, options);
     anon = createClient(url, anonKey, options);
@@ -78,12 +92,8 @@ describe.skipIf(!enabled)("avatars bucket against local Supabase", () => {
     expect(data).toMatchObject({ public: true, file_size_limit: 1048576, allowed_mime_types: ["image/webp", "image/jpeg"] });
   });
 
-  it("a user uploads to their own folder, and anyone can fetch it by its public URL", async () => {
-    const path = avatarPath(alice.id, randomUUID());
-    const { error } = await alice.client.storage
-      .from(AVATAR_BUCKET)
-      .upload(path, webp(), { contentType: "image/webp" });
-    expect(error).toBeNull();
+  it("the service role writes to a user's folder, and anyone can fetch it by its public URL", async () => {
+    const path = await serverUpload(alice.id);
     expect(await exists(path)).toBe(true);
 
     const { data } = anon.storage.from(AVATAR_BUCKET).getPublicUrl(path);
@@ -93,30 +103,15 @@ describe.skipIf(!enabled)("avatars bucket against local Supabase", () => {
     expect(res.headers.get("content-type")).toBe("image/webp");
   });
 
-  it("a JPEG (Safari's fallback) uploads too", async () => {
-    const path = avatarPath(alice.id, randomUUID(), "image/jpeg");
-    const { error } = await alice.client.storage
-      .from(AVATAR_BUCKET)
-      .upload(path, new Blob([WEBP], { type: "image/jpeg" }), { contentType: "image/jpeg" });
-    expect(error).toBeNull();
-    expect(await exists(path)).toBe(true);
-  });
-
-  it("cannot upload to another user's folder", async () => {
-    const path = avatarPath(bob.id, randomUUID());
-    const { error } = await alice.client.storage
-      .from(AVATAR_BUCKET)
-      .upload(path, webp(), { contentType: "image/webp" });
-    expect(error).not.toBeNull();
-    expect(await exists(path)).toBe(false);
-  });
-
-  it("cannot upload into a nested folder, even under their own", async () => {
-    const path = `${alice.id}/nested/${randomUUID()}.webp`;
-    const { error } = await alice.client.storage
-      .from(AVATAR_BUCKET)
-      .upload(path, webp(), { contentType: "image/webp" });
-    expect(error).not.toBeNull();
+  it("a signed-in user cannot upload directly, not even to their own folder", async () => {
+    for (const type of ["image/webp", "image/jpeg"] as const) {
+      const path = avatarPath(alice.id, randomUUID(), type);
+      const { error } = await alice.client.storage
+        .from(AVATAR_BUCKET)
+        .upload(path, new Blob([WEBP], { type }), { contentType: type });
+      expect(error).not.toBeNull();
+      expect(await exists(path)).toBe(false);
+    }
   });
 
   it("signed out, cannot upload at all", async () => {
@@ -128,54 +123,62 @@ describe.skipIf(!enabled)("avatars bucket against local Supabase", () => {
     expect(await exists(path)).toBe(false);
   });
 
-  it("refuses a type other than WebP or JPEG, and a file over 1 MB", async () => {
-    const png = await alice.client.storage
-      .from(AVATAR_BUCKET)
-      .upload(`${alice.id}/${randomUUID()}.png`, new Blob([WEBP], { type: "image/png" }), {
-        contentType: "image/png",
-      });
-    expect(png.error).not.toBeNull();
-
-    const big = await alice.client.storage
-      .from(AVATAR_BUCKET)
-      .upload(avatarPath(alice.id, randomUUID()), new Blob([new Uint8Array(1024 * 1024 + 1)], { type: "image/webp" }), {
-        contentType: "image/webp",
-      });
-    expect(big.error).not.toBeNull();
-  });
-
-  it("cannot delete or overwrite another user's object", async () => {
-    const path = avatarPath(bob.id, randomUUID());
-    const up = await bob.client.storage.from(AVATAR_BUCKET).upload(path, webp(), { contentType: "image/webp" });
-    expect(up.error).toBeNull();
-
-    // RLS hides the row, so Storage reports nothing removed rather than an error.
-    const { data } = await alice.client.storage.from(AVATAR_BUCKET).remove([path]);
-    expect(data ?? []).toEqual([]);
-    expect(await exists(path)).toBe(true);
+  it("a signed-in user cannot overwrite or delete their own stored photo", async () => {
+    const path = await serverUpload(alice.id);
 
     const overwrite = await alice.client.storage
       .from(AVATAR_BUCKET)
       .upload(path, webp(), { contentType: "image/webp", upsert: true });
     expect(overwrite.error).not.toBeNull();
+
+    // RLS hides the row, so Storage reports nothing removed rather than an error.
+    const { data } = await alice.client.storage.from(AVATAR_BUCKET).remove([path]);
+    expect(data ?? []).toEqual([]);
+    expect(await exists(path)).toBe(true);
   });
 
-  it("cannot list another user's folder, and signed out cannot list at all", async () => {
-    const path = avatarPath(bob.id, randomUUID());
-    await bob.client.storage.from(AVATAR_BUCKET).upload(path, webp(), { contentType: "image/webp" });
+  it("cannot list any folder, their own included, and signed out cannot list at all", async () => {
+    await serverUpload(alice.id);
+    await serverUpload(bob.id);
 
-    const asAlice = await alice.client.storage.from(AVATAR_BUCKET).list(bob.id);
-    expect(asAlice.data ?? []).toEqual([]);
-    const asAnon = await anon.storage.from(AVATAR_BUCKET).list(bob.id);
-    expect(asAnon.data ?? []).toEqual([]);
+    expect((await alice.client.storage.from(AVATAR_BUCKET).list(alice.id)).data ?? []).toEqual([]);
+    expect((await alice.client.storage.from(AVATAR_BUCKET).list(bob.id)).data ?? []).toEqual([]);
+    expect((await anon.storage.from(AVATAR_BUCKET).list(bob.id)).data ?? []).toEqual([]);
   });
 
-  it("a user deletes their own object", async () => {
-    const path = avatarPath(alice.id, randomUUID());
-    await alice.client.storage.from(AVATAR_BUCKET).upload(path, webp(), { contentType: "image/webp" });
-    const { data, error } = await alice.client.storage.from(AVATAR_BUCKET).remove([path]);
-    expect(error).toBeNull();
-    expect(data?.map((o) => o.name)).toEqual([path]);
-    expect(await exists(path)).toBe(false);
+  it("the bucket limits hold for the service role too: no other type, nothing over 1 MB", async () => {
+    const png = await service.storage
+      .from(AVATAR_BUCKET)
+      .upload(`${alice.id}/${randomUUID()}.png`, WEBP, { contentType: "image/png" });
+    expect(png.error).not.toBeNull();
+
+    const big = await service.storage
+      .from(AVATAR_BUCKET)
+      .upload(avatarPath(alice.id, randomUUID()), new Uint8Array(1024 * 1024 + 1), { contentType: "image/webp" });
+    expect(big.error).not.toBeNull();
+  });
+
+  describe("the daily upload cap (reserve_avatar_upload)", () => {
+    it("counts per user and refuses past the cap", async () => {
+      for (let i = 0; i < 2; i++) {
+        const { error } = await service.rpc("reserve_avatar_upload", { p_user_id: bob.id, p_daily_cap: 2 });
+        expect(error).toBeNull();
+      }
+      const third = await service.rpc("reserve_avatar_upload", { p_user_id: bob.id, p_daily_cap: 2 });
+      expect(third.error?.message).toBe("avatar_upload_cap_reached");
+
+      // Another user's count is their own.
+      const other = await service.rpc("reserve_avatar_upload", { p_user_id: alice.id, p_daily_cap: 2 });
+      expect(other.error).toBeNull();
+    });
+
+    it("signed-in users and visitors can neither call it nor read the ledger", async () => {
+      for (const client of [alice.client, anon]) {
+        const call = await client.rpc("reserve_avatar_upload", { p_user_id: alice.id, p_daily_cap: 100 });
+        expect(call.error).not.toBeNull();
+        const read = await client.from("avatar_upload_events").select("id");
+        expect(read.error).not.toBeNull();
+      }
+    });
   });
 });
