@@ -71,10 +71,11 @@ describe("AccountBookmarks", () => {
     expect(html).toContain('aria-label="Remove Before Sleep from saved"');
     // No heart: the bookmark read does not say what is favourited.
     expect(html).not.toMatch(/aria-label="(Add|Remove) [^"]* (to|from) favorites"/);
-    // The author leads the meta line; without one, it starts at the tag. No
-    // date, which would not fit a phone.
-    expect(html).toContain(">Alice · Sleep · 10 min<");
+    // The average leads the meta line, then the tag and length; the author
+    // takes a line of their own. No date, which would not fit a phone.
+    expect(html).toContain("</span> · Sleep · 10 min<");
     expect(html).toContain(">Sleep · 10 min<");
+    expect(html).toContain(">Alice<");
     expect(html).not.toContain("Nov 1");
     expect(html).toContain(">4.5<");
     expect(html).not.toContain("(2)");
@@ -118,7 +119,10 @@ describe("AccountBookmarks", () => {
     // MeditationCard: the title in Lora, no index column.
     expect(html.match(/font-serif/g)).toHaveLength(2);
     expect(html).not.toMatch(/>1</);
-    expect(html).toContain(">Alice · Sleep · 10 min<");
+    // The author on a line of their own; the meta line keeps its "·" with the
+    // item before it, so a wrap never opens a line with one.
+    expect(html).toContain(">Alice<");
+    expect(html).toContain(">Sleep\u00a0· 10\u00a0min<");
     // Play in place from sm, named for the meditation.
     expect(html).toContain('aria-label="Play Rain &amp; Release"');
     expect(html).toContain('aria-label="Remove Rain &amp; Release from saved"');

@@ -13,15 +13,11 @@ import type { MeditationWithMeta } from "@/lib/meditation/types";
 import { Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * What a row reads from a meditation; any MeditationWithMeta has it. Without
- * created_at the meta line leaves the date off.
- */
+/** What a row reads from a meditation; any MeditationWithMeta has it. */
 export type TrackRowMeditation = Pick<
   MeditationWithMeta,
   "id" | "title" | "tags" | "settings" | "status" | "audio_url" | "is_public" | "is_favorited" | "rating" | "cover_url"
-> &
-  Partial<Pick<MeditationWithMeta, "created_at">>;
+>;
 
 interface TrackRowProps {
   meditation: TrackRowMeditation;
@@ -29,14 +25,17 @@ interface TrackRowProps {
   showIndex: boolean;
   showFavorite: boolean;
   showVisibility: boolean;
-  /** Leads the meta line, e.g. the author's name on someone else's meditation. */
+  /** The author's name on someone else's meditation, on a line of its own. */
   byline?: string;
   actions?: React.ReactNode;
 }
 
 /**
  * One meditation in a list, as a music app draws a track (task 48): the
- * cover, the title, and one quiet line under it. A Hairline rule between
+ * cover, the title (up to two lines), one quiet line under it led by the
+ * average rating, and the author's name on a line of its own when there is
+ * one, as Insight Timer lists its tracks. Nothing ends in "…" on a phone
+ * unless a title runs past two lines. A Hairline rule between
  * rows starts where the text starts, so the covers keep a clean column.
  *
  * The whole row opens the meditation's page, where Play is (task 55). From
@@ -58,7 +57,9 @@ export function TrackRow({
     status: m.status,
     onPlayingChange: setPlaying,
   });
-  const meta = [byline, metaLine(m)].filter(Boolean).join(" · ");
+  // No date: it pushed the line past a phone's width, and a list is already
+  // in its own order (newest first in My meditations).
+  const meta = metaLine({ tags: m.tags, settings: m.settings });
 
   return (
     <div
@@ -84,10 +85,10 @@ export function TrackRow({
           // Stretched over the whole row, cover included.
           className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md py-3 outline-none tap-highlight-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
         >
-          <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-start gap-2">
             <span
               className={cn(
-                "truncate text-base font-medium",
+                "line-clamp-2 text-base leading-snug font-medium",
                 playing && "text-primary",
               )}
             >
@@ -96,17 +97,21 @@ export function TrackRow({
             {showVisibility && m.is_public && (
               <Globe
                 aria-label="Public"
-                className="h-3 w-3 shrink-0 text-muted-foreground"
+                className="mt-1.5 h-3 w-3 shrink-0 text-muted-foreground"
               />
             )}
           </span>
           {(meta || m.status !== "completed" || hasRatings(m.rating)) && (
             <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
               <AudioStatusIcon status={m.status} />
-              <span className="truncate">{meta}</span>
-              <RatingSummary stats={m.rating} className="shrink-0" />
+              <span className="truncate">
+                <RatingSummary stats={m.rating} className="align-[-1px]" />
+                {hasRatings(m.rating) && meta && " · "}
+                {meta}
+              </span>
             </span>
           )}
+          {byline && <span className="truncate text-sm text-muted-foreground">{byline}</span>}
         </Link>
 
         {showFavorite && (

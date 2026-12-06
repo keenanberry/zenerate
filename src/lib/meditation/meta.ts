@@ -19,8 +19,10 @@ export function relativeDate(dateStr: string, now = new Date()) {
 
 /**
  * The one quiet line under a meditation's title in a list (task 48): its
- * first known tag, its length and when it was made, e.g.
- * "Grounding · 10 min · Yesterday". Parts that are missing are left out.
+ * first known tag and its length, e.g. "Grounding · 10 min", and when it was
+ * made if given created_at ("· Yesterday"). Lists, tiles and shelves pass no
+ * created_at (ZEN-37): the date pushed the line past a phone's width. Parts
+ * that are missing are left out.
  */
 export function metaLine(m: MetaSource, { now }: { now?: Date } = {}) {
   const tag = (m.tags ?? []).find(isTag);

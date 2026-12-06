@@ -66,8 +66,11 @@ export function DiscoverRow({
                 </p>
                 {(meta(m) || hasRatings(m.rating)) && (
                   <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                    <span className="min-w-0 truncate">{meta(m)}</span>
-                    <RatingSummary stats={m.rating} className="shrink-0" />
+                    <span className="min-w-0 truncate">
+                      <RatingSummary stats={m.rating} className="align-[-1px]" />
+                      {hasRatings(m.rating) && meta(m) && " · "}
+                      {meta(m)}
+                    </span>
                   </p>
                 )}
                 {/* The author on a line of their own: a shelf card is too
