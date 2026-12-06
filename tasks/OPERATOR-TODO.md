@@ -193,6 +193,11 @@ mails a link where the new `/login` asks for a code. Until Google is on, the but
       replace **Confirm signup** with `confirmation.html`, subject "Your Zenerate sign-up
       code". Both now show a 6-digit code and no link; a password sign-up confirms with the
       code too.
+- [ ] Supabase → Authentication → Emails → **Reset Password**: paste `supabase/templates/recovery.html`
+      (subject "Reset your Zenerate password") once the PR that moves the reset to a code is
+      deployed. The email then carries a 6-digit code, typed on `/forgot-password`, instead of a
+      link that only worked in the browser that asked for it (it failed from the installed
+      iPhone app). Until it is pasted, the old link still works where it did.
 - [x] 2026-10-25: Supabase → Authentication → Sign In / Providers → **Email**: Email OTP
       Length **6** and Email OTP Expiration **3600**. `/login` and the emails say six digits and an hour.
 - [x] 2026-11-16: Know that Google's consent screen will say "continue to xnvqjqobegcpkigkmoct.supabase.co"
