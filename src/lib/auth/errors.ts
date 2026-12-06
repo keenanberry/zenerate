@@ -27,6 +27,8 @@ const UNCONFIRMED =
   "This email isn't confirmed yet. Continue with email to get a code.";
 const ALREADY_REGISTERED =
   "There's already an account with this email. Sign in instead.";
+const CAPTCHA_FAILED =
+  "We couldn't confirm you're a person. Reload the page and try again.";
 const GENERIC = "Something went wrong. Try again in a moment.";
 
 /** The fields of a Supabase `AuthError` this cares about. */
@@ -49,6 +51,8 @@ export function authErrorMessage(error: unknown): string {
       return INVALID_EMAIL;
     case "email_not_confirmed":
       return UNCONFIRMED;
+    case "captcha_failed":
+      return CAPTCHA_FAILED;
     case "user_already_exists":
     case "email_exists":
       return ALREADY_REGISTERED;
