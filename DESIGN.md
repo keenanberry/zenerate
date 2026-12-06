@@ -522,11 +522,13 @@ texture in the interface and it stays unadorned.
   or a card names a meditation's first tag in its meta line instead (task 48); two or more
   filled pills per row outweighed the title and read as a to-do app.
 - **Bylines (card ZEN-29).** On someone else's public meditation whose author has a
-  public profile, the author's name leads the meta line as plain Dusk text, `Name · Tag ·
-  10 min`: on Bookmarks rows, Discover's results, and the meditation page. On a Discover
-  shelf card, too narrow for that, the meta line stays `Tag · 10 min` and the name takes
-  its own truncated line under it, at the same size; a card without one reserves no line.
-  Never on the viewer's own meditation, and no avatar or bio beside it.
+  public profile, the author's name shows as plain Dusk text. On the meditation page it
+  leads the meta line, `Name · Tag · 10 min`. In a list row, a grid tile and a Discover
+  shelf card it takes its own truncated line under the meta line, one step smaller
+  (`text-xs`): it gives credit, it is not what a listener chooses by. That follows how
+  Insight Timer lists its teachers (ZEN-37); leading the meta line, it pushed the tag and
+  length past a phone's width. A row or card without one reserves no line. Never on the
+  viewer's own meditation, and no avatar or bio beside it.
 
 ### Track Rows
 A meditation in a list (`TrackRow`, in My meditations, Favorites, Bookmarks and a
@@ -534,10 +536,17 @@ collection) is drawn as a music app draws a track (task 48). A bookmark's row is
 Favorites row with the author leading its meta line and, where the heart would be, the
 filled bookmark that removes it:
 
-- The 56px cover, then the title in Body type (16px, 500, Foreground, one line ending in
-  "…"), and under it one meta line in Dusk at 14px (`text-sm`) with tabular figures: first tag ·
-  length · date (`metaLine` in `src/lib/meditation/meta.ts`). Shelf cards and the landing
-  page's cards use the same line without the date. No header row, no Type column.
+- The 56px cover, then the title in Body type (16px, 500, Foreground, up to two lines,
+  `line-clamp-2`), and under it one meta line in Dusk at 14px (`text-sm`) with tabular
+  figures: the average, when there is one, then first tag · length (`metaLine` in
+  `src/lib/meditation/meta.ts`), e.g. `★ 4.6 · Sleep · 10 min`. No date anywhere a
+  meditation is listed (ZEN-37): it pushed the line past a phone's width and ended it in
+  "…", and every list is already in its own order. The author, on someone else's, takes
+  the line under it (Bylines). No header row, no Type column.
+- **Grid tiles** (`MeditationCard`) set the same meta line, average first, and let it wrap
+  word by word in a phone's two columns rather than end in "…"; each `·` is joined to the
+  item before it with a no-break space, as is `10 min`, so a wrap never opens a line with
+  a `·` or splits a length. The title stays two lines in Lora.
 - **Inset dividers:** a Hairline rule above every row but the first, starting where the
   text starts, so the covers keep a clean column (the Apple Music pattern).
 - **Playing:** from `sm`, an index column shows the number and a play icon on row hover,

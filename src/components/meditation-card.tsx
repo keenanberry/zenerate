@@ -4,6 +4,7 @@ import { FavoriteButton } from "@/components/favorite-button";
 import { InlinePlayButton } from "@/components/inline-play-button";
 import { MeditationCover } from "@/components/meditation-cover";
 import { RatingSummary } from "@/components/rating-summary";
+import { hasRatings } from "@/lib/meditation/rating-display";
 import { metaLine } from "@/lib/meditation/meta";
 import type { MeditationWithMeta } from "@/lib/meditation/types";
 import { Globe } from "lucide-react";
@@ -18,7 +19,7 @@ interface MeditationCardProps {
   meditation: CardMeditation;
   showFavorite?: boolean;
   showVisibility?: boolean;
-  /** Leads the meta line, e.g. the author's name on someone else's meditation. */
+  /** The author's name on someone else's meditation, on a line of its own. */
   byline?: string;
   /** Beside the heart, e.g. a bookmark's remove control, as a track row's actions. */
   actions?: React.ReactNode;
@@ -38,9 +39,7 @@ export function MeditationCard({
   actions,
 }: MeditationCardProps) {
   const href = `/meditation/${meditation.id}`;
-  const meta = [byline, metaLine({ tags: meditation.tags, settings: meditation.settings })]
-    .filter(Boolean)
-    .join(" · ");
+  const meta = metaLine({ tags: meditation.tags, settings: meditation.settings });
 
   return (
     <div className="group relative space-y-3">
@@ -70,16 +69,24 @@ export function MeditationCard({
           <p className="line-clamp-2 font-serif text-base leading-snug font-medium group-hover:text-accent-foreground">
             {meditation.title}
           </p>
-          {/* One quiet line, no pills (task 48). No date: a tile is too narrow
-              for it, as on Discover; the list view keeps it. */}
-          <span className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
-            <AudioStatusIcon status={meditation.status} />
+          {/* One quiet line, no pills (task 48), led by the average. In a
+              phone's two columns it wraps word by word rather than ending in
+              "…", and each "·" stays with the item before it, so no line opens
+              with one. No date. The author takes a line of their own. */}
+          <span className="block text-sm text-muted-foreground tabular-nums">
+            <AudioStatusIcon status={meditation.status} className="mr-1.5 align-[-2px]" />
             {showVisibility && meditation.is_public && (
-              <Globe aria-label="Public" className="h-3 w-3 shrink-0" />
+              <Globe aria-label="Public" className="mr-1.5 inline h-3 w-3 align-[-1px]" />
             )}
-            <span className="min-w-0 truncate">{meta}</span>
-            <RatingSummary stats={meditation.rating} className="shrink-0" />
+            {hasRatings(meditation.rating) && (
+              <>
+                <RatingSummary stats={meditation.rating} className="align-[-1px]" />
+                {meta && "\u00a0· "}
+              </>
+            )}
+            {meta.replaceAll(" · ", "\u00a0· ").replace(/(\d+) min/, "$1\u00a0min")}
           </span>
+          {byline && <span className="block truncate text-xs text-muted-foreground">{byline}</span>}
         </Link>
         <div className="flex shrink-0 items-center">
           <InlinePlayButton
