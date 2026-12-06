@@ -73,6 +73,9 @@ vi.mock("@/lib/supabase/server", () => ({
           filters.push([column, value]);
           return chain;
         },
+        limit() {
+          return chain;
+        },
         async maybeSingle() {
           const { data, error } = run();
           return { data: data?.[0] ?? null, error };
@@ -129,6 +132,8 @@ beforeEach(() => {
     { id: PRIVATE_ID, user_id: OWNER, status: "completed", is_public: false },
   ];
   db.meditation_ratings = [];
+  // The listener has a counted play of the public meditation.
+  db.meditation_plays = [{ meditation_id: ID, user_id: LISTENER }];
   signIn(LISTENER);
   mockRevalidate.mockReset();
 });
@@ -185,6 +190,22 @@ describe("PUT /api/meditations/[id]/rating", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/./);
     expect(ratings()).toEqual([]);
+  });
+
+  it("refuses a new rating with 403 until the listener has a counted play", async () => {
+    db.meditation_plays = [{ meditation_id: ID, user_id: OTHER }];
+    const res = await put({ stars: 4 });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Listen to this meditation before rating it" });
+    expect(ratings()).toEqual([]);
+  });
+
+  it("still changes a rating given before any play was counted", async () => {
+    db.meditation_plays = [];
+    db.meditation_ratings.push({ meditation_id: ID, user_id: LISTENER, stars: 5 });
+    const res = await put({ stars: 2 });
+    expect(res.status).toBe(200);
+    expect(ratings()[0].stars).toBe(2);
   });
 
   it("refuses a body that is not JSON", async () => {

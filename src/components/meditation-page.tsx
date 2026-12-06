@@ -26,6 +26,13 @@ type MeditationPage = {
    * out, the owner, or a meditation that is not public and finished.
    */
   ownRating: OwnRatingState | null;
+  /**
+   * Whether this listener has a counted play of it: one recorded before the
+   * page loaded, or one that passed the threshold here. The page's stars wait
+   * for it; rating is something you do after a listen.
+   */
+  listened: boolean;
+  markListened: () => void;
 };
 
 const MeditationPageContext = createContext<MeditationPage | null>(null);
@@ -39,7 +46,7 @@ export function MeditationPageProvider({
   meditationId: string;
   isFavorited: boolean;
   /** Whether this listener may rate it, and their stars and when, if they have. */
-  rating?: { canRate: boolean; stars: number | null; ratedAt: string | null };
+  rating?: { canRate: boolean; stars: number | null; ratedAt: string | null; listened?: boolean };
   children: React.ReactNode;
 }) {
   const favorite = useFavorite(meditationId, isFavorited);
@@ -48,6 +55,9 @@ export function MeditationPageProvider({
     ratedAt: rating?.ratedAt ?? null,
   });
   const ownRating = rating?.canRate ? own : null;
+  const [listenedHere, setListenedHere] = useState(false);
+  const listened = (rating?.listened ?? false) || listenedHere;
+  const markListened = useCallback(() => setListenedHere(true), []);
   const [scriptOpen, setScriptOpen] = useState(false);
   const scriptRef = useRef<HTMLDivElement>(null);
 
@@ -65,7 +75,16 @@ export function MeditationPageProvider({
 
   return (
     <MeditationPageContext.Provider
-      value={{ favorite, scriptOpen, setScriptOpen, revealScript, scriptRef, ownRating }}
+      value={{
+        favorite,
+        scriptOpen,
+        setScriptOpen,
+        revealScript,
+        scriptRef,
+        ownRating,
+        listened,
+        markListened,
+      }}
     >
       {children}
     </MeditationPageContext.Provider>

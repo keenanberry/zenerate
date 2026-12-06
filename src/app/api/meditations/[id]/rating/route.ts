@@ -18,7 +18,8 @@ import {
  *
  * Signed out: 401. A meditation that does not exist, is private (even the
  * caller's own) or is not completed: 404, so a rating reveals nothing a read
- * would not. Rating one's own meditation: 403. A bad body: 400.
+ * would not. Rating one's own meditation: 403. A new rating with no counted
+ * listen of it: 403. A bad body: 400.
  *
  * Every method runs on the caller's own client, so RLS on meditation_ratings
  * holds even if this code were wrong. The average and count are not here:
@@ -38,9 +39,9 @@ function refreshStats(id: string) {
 }
 
 function refused(reason: RatingRefusal) {
-  return reason === "own"
-    ? json({ error: "You can't rate your own meditation" }, 403)
-    : json({ error: "Meditation not found" }, 404);
+  if (reason === "own") return json({ error: "You can't rate your own meditation" }, 403);
+  if (reason === "not_listened") return json({ error: "Listen to this meditation before rating it" }, 403);
+  return json({ error: "Meditation not found" }, 404);
 }
 
 type Params = { params: Promise<{ id: string }> };

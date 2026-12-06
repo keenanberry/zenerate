@@ -16,6 +16,7 @@ vi.mock("@/lib/chat/actions", () => ({ getMeditationChatId: async () => null }))
 vi.mock("@/lib/meditation/ratings", () => ({
   getRatingStats: async () => new Map(),
   getOwnRating: async () => ({ ok: true, value: null }),
+  hasListened: async () => false,
 }));
 vi.mock("@/lib/seo/metadata", () => ({ meditationMetadata: () => ({}), siteUrl: new URL("https://example.com/") }));
 vi.mock("@/lib/meditation/report", () => ({ reportHref: () => "mailto:x" }));

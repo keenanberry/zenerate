@@ -22,7 +22,7 @@ import {
   preloadMeditationVersions,
 } from "@/components/meditation-versions";
 import { MeditationRatings } from "@/components/meditation-ratings";
-import { getOwnRating, getRatingStats } from "@/lib/meditation/ratings";
+import { getOwnRating, getRatingStats, hasListened } from "@/lib/meditation/ratings";
 import { getSessionUser } from "@/lib/profile/viewer";
 import { getBylines } from "@/lib/profile/authors";
 
@@ -69,8 +69,8 @@ export default async function MeditationDetailPage({
   const hasAudio = meditation.status === "completed" && !!meditation.audio_url;
 
   // Ratings (card ZEN-6): a public, finished meditation shows its average to
-  // everyone, and a signed-in listener who is not the owner can rate it. A
-  // failed read hides the ratings rather than the page.
+  // everyone, and a signed-in listener who is not the owner can rate it once
+  // they have listened. A failed read hides the ratings rather than the page.
   const rateable = meditation.is_public && meditation.status === "completed";
   const canRate = rateable && !!user && !isOwner;
 
@@ -80,7 +80,7 @@ export default async function MeditationDetailPage({
 
   // Everything below needs only the meditation and the user, so it is read
   // at once rather than one request after another.
-  const [quota, freeRetry, chatId, ratingStats, ownRating, bylines] = await Promise.all([
+  const [quota, freeRetry, chatId, ratingStats, ownRating, listened, bylines] = await Promise.all([
     user && isOwner
       ? getQuotaUsage(user.id, supabase)
       : { used: 0, limit: 0, remaining: 0, resetsAt: new Date().toISOString() },
@@ -104,6 +104,14 @@ export default async function MeditationDetailPage({
             return undefined;
           })
       : null,
+    // A counted play of it, so the stars show only after a listen. A failed
+    // read hides them until a listen on this page, rather than the page.
+    canRate
+      ? hasListened(supabase, user.id, meditation.id).catch((err) => {
+          console.error("Could not read plays:", err);
+          return false;
+        })
+      : false,
     // Who made it, on a public meditation that is not the viewer's own: the
     // owner's own name on their own page says nothing.
     meditation.is_public && !isOwner
@@ -127,6 +135,7 @@ export default async function MeditationDetailPage({
           canRate: canRate && ownRating !== undefined,
           stars: ownRating?.stars ?? null,
           ratedAt: ownRating?.updated_at ?? null,
+          listened,
         }}
       >
         <ScriptPlaybackProvider>

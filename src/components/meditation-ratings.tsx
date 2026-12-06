@@ -29,7 +29,11 @@ export function MeditationRatings({
   /** Undefined when the average could not be read; null is "No ratings yet". */
   stats: RatingStats | null | undefined;
 }) {
-  const own = useMeditationPage()?.ownRating ?? null;
+  const page = useMeditationPage();
+  // The stars are for after a listen, and say nothing before one: no prompt
+  // to listen, since rating is not the point of the page. A rating given
+  // already stays changeable.
+  const own = page?.ownRating && (page.listened || page.ownRating.stars !== null) ? page.ownRating : null;
   const headingId = useId();
   const inBrowser = useInBrowser();
   if (stats === undefined && !own) return null;

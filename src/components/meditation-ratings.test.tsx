@@ -10,7 +10,7 @@ import type { RatingStats } from "@/lib/meditation/ratings";
 
 function render(
   stats: RatingStats | null | undefined,
-  rating?: { canRate: boolean; stars: number | null; ratedAt: string | null },
+  rating?: { canRate: boolean; stars: number | null; ratedAt: string | null; listened?: boolean },
 ) {
   return renderToStaticMarkup(
     <MeditationPageProvider meditationId="m1" isFavorited={false} rating={rating}>
@@ -39,11 +39,25 @@ describe("MeditationRatings", () => {
     expect(render(null)).toContain("No ratings yet");
   });
 
-  it("asks a listener who has not rated, without Clear", () => {
-    const html = render(null, { canRate: true, stars: null, ratedAt: null });
+  it("offers no stars, and no prompt to listen, before a counted listen", () => {
+    const html = render({ average: 4, count: 3 }, { canRate: true, stars: null, ratedAt: null, listened: false });
+    expect(html).toContain(">4.0<");
+    expect(html).not.toContain('role="group"');
+    expect(html).not.toContain("Rate this meditation");
+    expect(html).not.toMatch(/listen to/i);
+  });
+
+  it("asks a listener who has listened and not rated, without Clear", () => {
+    const html = render(null, { canRate: true, stars: null, ratedAt: null, listened: true });
     expect(html).toContain("Rate this meditation");
     expect(html).toContain('aria-label="Rate Evening Calm"');
     expect(html).not.toContain("Clear");
+  });
+
+  it("keeps a rating given before any counted listen changeable", () => {
+    const html = render(null, { canRate: true, stars: 3, ratedAt: lastYear, listened: false });
+    expect(html).toContain("Your rating");
+    expect(html).toContain("Clear");
   });
 
   it("shows the listener's rating and Clear, leaving the date to the browser", () => {
