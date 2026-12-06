@@ -524,8 +524,9 @@ texture in the interface and it stays unadorned.
 - **Bylines (card ZEN-29).** On someone else's public meditation whose author has a
   public profile, the author's name shows as plain Dusk text. On the meditation page it
   leads the meta line, `Name · Tag · 10 min`. In a list row, a grid tile and a Discover
-  shelf card it takes its own truncated line under the meta line, at the same size, as
-  Insight Timer lists its teachers (ZEN-37): leading the meta line, it pushed the tag and
+  shelf card it takes its own truncated line under the meta line, one step smaller
+  (`text-xs`): it gives credit, it is not what a listener chooses by. That follows how
+  Insight Timer lists its teachers (ZEN-37); leading the meta line, it pushed the tag and
   length past a phone's width. A row or card without one reserves no line. Never on the
   viewer's own meditation, and no avatar or bio beside it.
 

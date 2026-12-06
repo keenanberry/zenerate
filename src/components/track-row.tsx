@@ -111,7 +111,7 @@ export function TrackRow({
               </span>
             </span>
           )}
-          {byline && <span className="truncate text-sm text-muted-foreground">{byline}</span>}
+          {byline && <span className="truncate text-xs text-muted-foreground">{byline}</span>}
         </Link>
 
         {showFavorite && (

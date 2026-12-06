@@ -86,7 +86,7 @@ export function MeditationCard({
             )}
             {meta.replaceAll(" · ", "\u00a0· ").replace(/(\d+) min/, "$1\u00a0min")}
           </span>
-          {byline && <span className="block truncate text-sm text-muted-foreground">{byline}</span>}
+          {byline && <span className="block truncate text-xs text-muted-foreground">{byline}</span>}
         </Link>
         <div className="flex shrink-0 items-center">
           <InlinePlayButton
