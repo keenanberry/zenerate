@@ -110,8 +110,8 @@ function ProfileFormOutline() {
         <div className="space-y-1.5">
           <p className="text-sm leading-none font-medium">Public profile</p>
           <p className="max-w-[60ch] text-sm text-muted-foreground">
-            Show your name, photo and bio beside the meditations you make public. Off
-            until you turn it on.
+            Show your name beside the meditations you make public. Your photo and bio
+            become public too. Off until you turn it on.
           </p>
         </div>
         <Skeleton onCard className="mt-0.5 h-[1.15rem] w-8 shrink-0 rounded-full" />

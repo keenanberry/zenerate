@@ -218,8 +218,8 @@ export function ProfileForm({ profile, email }: { profile: Profile; email: strin
         <div className="space-y-1.5">
           <Label htmlFor="is_public">Public profile</Label>
           <p id="is_public-hint" className="max-w-[60ch] text-sm text-muted-foreground">
-            Show your name, photo and bio beside the meditations you make public. Off
-            until you turn it on.
+            Show your name beside the meditations you make public. Your photo and bio
+            become public too. Off until you turn it on.
           </p>
         </div>
         <Switch
