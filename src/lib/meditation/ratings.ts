@@ -8,7 +8,8 @@ import { UUID } from "@/lib/meditation/delete";
  * "use server" module: each function takes the caller's RLS-bound client and
  * the user it belongs to, so the meditation_ratings policies hold even if
  * this code were wrong. Only a public, completed meditation that is not the
- * caller's own can be rated (insert_own and update_own check the same).
+ * caller's own can be rated (insert_own and update_own check the same), and a
+ * new rating needs a counted listen first (hasListened).
  *
  * Nobody reads another listener's rating. The average and count come from
  * meditation_rating_stats, through getRatingStats below.
@@ -44,9 +45,10 @@ export function parseRating(
 
 /**
  * not_found: no such meditation, or one the caller cannot see, or one that
- * is not public and completed. own: the caller made it.
+ * is not public and completed. own: the caller made it. not_listened: a new
+ * rating from someone with no counted play of it.
  */
-export type RatingRefusal = "not_found" | "own";
+export type RatingRefusal = "not_found" | "own" | "not_listened";
 
 export type RatingOutcome<T> = { ok: true; value: T } | { ok: false; reason: RatingRefusal };
 
@@ -92,10 +94,33 @@ export async function getOwnRating(
 }
 
 /**
+ * Whether the caller has a counted play of this meditation (a meditation_plays
+ * row, written once a play passes the listening threshold; see
+ * use-play-tracking.ts). Rating is something you do after a listen, so a new
+ * rating needs one. Read through the caller's client: select_own shows only
+ * their own plays.
+ */
+export async function hasListened(
+  supabase: SupabaseClient,
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("meditation_plays")
+    .select("meditation_id")
+    .eq("meditation_id", id)
+    .eq("user_id", userId)
+    .limit(1);
+  if (error) throw new Error(`reading plays failed: ${error.message}`);
+  return (data?.length ?? 0) > 0;
+}
+
+/**
  * Creates the caller's rating or changes its stars. Update first, insert if
  * there was nothing to update: the column grants allow only stars to change,
  * which PostgREST's upsert would break by rewriting the key columns. Two
  * requests racing to insert meet the primary key; the loser updates instead.
+ * Changing a rating needs nothing more; a new one needs a counted listen.
  */
 export async function rateMeditation(
   supabase: SupabaseClient,
@@ -117,6 +142,8 @@ export async function rateMeditation(
   const first = await update();
   if (first.error) return refusedOrThrow(first.error, "updating rating");
   if (first.data?.length) return { ok: true, value: { rating: first.data[0] as Rating, created: false } };
+
+  if (!(await hasListened(supabase, userId, id))) return { ok: false, reason: "not_listened" };
 
   const inserted = await supabase
     .from("meditation_ratings")

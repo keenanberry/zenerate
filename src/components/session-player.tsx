@@ -115,6 +115,12 @@ export function SessionPlayer({
 
   const remaining = Math.max(0, duration - currentTime);
 
+  // A counted play here lets the page's Ratings section offer its stars.
+  const markListened = page?.markListened;
+  useEffect(() => {
+    if (heard) markListened?.();
+  }, [heard, markListened]);
+
   // The rating prompt (card ZEN-6): once per page, when a listener who may
   // rate and has not reaches the end of a real listen. A rating had on this
   // page (even one cleared since) ends it; "Not now" holds for the session.
