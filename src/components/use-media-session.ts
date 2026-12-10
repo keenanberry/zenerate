@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type WaveSurfer from "wavesurfer.js";
+import { coverArtUrl } from "@/lib/cover/url";
 
 /**
  * Lock-screen and OS media controls for the meditation player, via the Media
@@ -28,13 +29,15 @@ export const MEDIA_ARTWORK: MediaImage[] = [
 
 /**
  * What the lock screen shows. A meditation with a generated cover shows that
- * photo (a raster at its public URL, generated as a 1024px square); any
- * other shows the app's icon, since the designed cover is SVG in theme
- * tokens that the OS cannot draw. The cover is the only entry when present,
- * so the OS cannot pick the icon over it by size.
+ * photo, as the 512px JPEG /api/cover-art makes of it: covers are stored as
+ * WebP, which iOS's Now Playing draws as a blank tile. Any other shows the
+ * app's icon, since the designed cover is SVG in theme tokens that the OS
+ * cannot draw. The cover is the only entry when present, so the OS cannot
+ * pick the icon over it by size.
  */
 export function mediaMetadataInit(title: string, coverUrl?: string | null): MediaMetadataInit {
-  const artwork = coverUrl ? [{ src: coverUrl, sizes: "1024x1024" }] : MEDIA_ARTWORK;
+  const art = coverArtUrl(coverUrl);
+  const artwork = art ? [{ src: art, sizes: "512x512", type: "image/jpeg" }] : MEDIA_ARTWORK;
   return { title, artist: "Zenerate", artwork };
 }
 
