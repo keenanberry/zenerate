@@ -71,3 +71,16 @@ export const THUMB_MAX_SIZE = 128;
  * the full image.
  */
 export const MIDDLE_MAX_SIZE = 256;
+
+const COVER_FILE = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.webp$/i;
+
+/**
+ * The lock screen's copy of a cover: the same picture as a 512px JPEG, from
+ * /api/cover-art. iOS's Now Playing shows a WebP as a blank tile, so the OS
+ * gets this. Null for anything that is not a stored cover's URL.
+ */
+export function coverArtUrl(coverUrlOrPath: string | null | undefined): string | null {
+  const match = coverUrlOrPath?.match(COVER_FILE) ?? `/${coverUrlOrPath ?? ""}`.match(COVER_FILE);
+  if (!match) return null;
+  return `/api/cover-art/${match[1].toLowerCase()}/${match[2].toLowerCase()}.jpg`;
+}
