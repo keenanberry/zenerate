@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowDown, Loader2, TriangleAlert } from "lucide-react";
 import { MeditationCover } from "@/components/meditation-cover";
+import { CoverViewer } from "./cover-viewer";
 import { ScriptViewer } from "@/components/script-viewer";
 import { Button } from "@/components/ui/button";
 import { TAG_LABELS } from "@/lib/meditation/tags";
@@ -96,20 +97,28 @@ export function CanvasCover({
   const [settled, setSettled] = useState<string | null>(null);
   const url = cover.url;
   const remaking = cover.status === "photo" && (cover.making || (settled !== null && settled !== url));
+  const photo = (
+    <MeditationCover
+      id={meditationId}
+      tags={details?.tags ?? []}
+      title={details?.title ?? ""}
+      size={56}
+      coverUrl={url}
+      onImageLoad={() => setSettled(url)}
+      onImageError={() => setSettled(url)}
+    />
+  );
   return (
     <span className="relative shrink-0">
       {cover.status === "expected" ? (
         <CoverPlaceholder size={56} />
+      ) : url && !remaking ? (
+        // A photo can be opened large; the designed cover has nothing more to show.
+        <CoverViewer meditationId={meditationId} url={url} className="block">
+          {photo}
+        </CoverViewer>
       ) : (
-        <MeditationCover
-          id={meditationId}
-          tags={details?.tags ?? []}
-          title={details?.title ?? ""}
-          size={56}
-          coverUrl={url}
-          onImageLoad={() => setSettled(url)}
-          onImageError={() => setSettled(url)}
-        />
+        photo
       )}
       {remaking && (
         <span className="absolute inset-0 flex items-center justify-center rounded-md bg-muted/70">

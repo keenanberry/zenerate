@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import type { UseChatHelpers } from "@ai-sdk/react";
 import type { StudioUIMessage } from "@/lib/chat/tools";
 import type { MeditationStatus } from "@/lib/meditation/types";
-import type { CoverState } from "./drafts";
+import type { CoverState, Details } from "./drafts";
 
 /**
  * What the studio's cards can reach without prop drilling: the chat they sit
@@ -16,6 +16,12 @@ export type StudioContextValue = {
   meditationId: string | null;
   /** Its current cover, for the canvas and the chat's draft chips. */
   cover: CoverState;
+  /** The newest title and tags the agent set, or null before any. */
+  details: Details | null;
+  /** How many more covers it may have, or null when no cover was made in this chat. */
+  coversLeft: number | null;
+  /** Put text in the composer and focus it, for the person to finish and send. */
+  composeMessage: (text: string) => void;
   /** Bring the script into view: the sheet on a phone, the canvas column on desktop. */
   openCanvas: () => void;
   addToolOutput: UseChatHelpers<StudioUIMessage>["addToolOutput"];

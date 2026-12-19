@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DraftChipCover } from "./chat";
 import type { CoverState, Details } from "./drafts";
 import { CanvasCover } from "./script-canvas";
+import { StudioProvider, type StudioContextValue } from "./studio-context";
 
 const details: Details = { title: "Evening wind-down", tags: ["sleep"] };
 const URL = "https://x.supabase.co/storage/v1/object/public/meditation-covers/m1/c1.webp";
@@ -10,8 +11,25 @@ const expected: CoverState = { url: null, status: "expected", making: false };
 const fallback: CoverState = { url: null, status: "fallback", making: false };
 const photo: CoverState = { url: URL, status: "photo", making: false };
 
+const studio = (cover: CoverState, coversLeft: number | null = null): StudioContextValue => ({
+  chatId: "c1",
+  meditationId: "m1",
+  cover,
+  details,
+  coversLeft,
+  composeMessage: () => {},
+  openCanvas: () => {},
+  addToolOutput: (async () => {}) as unknown as StudioContextValue["addToolOutput"],
+  status: "ready",
+  renderStatus: null,
+  reportRenderStatus: () => {},
+});
 const canvas = (cover: CoverState) =>
-  renderToStaticMarkup(<CanvasCover meditationId="m1" details={details} cover={cover} />);
+  renderToStaticMarkup(
+    <StudioProvider value={studio(cover)}>
+      <CanvasCover meditationId="m1" details={details} cover={cover} />
+    </StudioProvider>,
+  );
 const chip = (cover: CoverState, writing = false) =>
   renderToStaticMarkup(
     <DraftChipCover id="m1" details={details} title="Draft 1" cover={cover} hasMeditation writing={writing} />,
@@ -52,5 +70,19 @@ describe("the studio's cover while one is on its way", () => {
     expect(making).toContain("bg-muted/70");
     expect(making).toContain("Making a cover");
     expect(chip(photo)).toContain(".thumb.webp");
+  });
+});
+
+describe("opening the studio's cover large", () => {
+  it("makes a finished photo a button that opens it", () => {
+    const html = canvas(photo);
+    expect(html).toContain('aria-label="View the cover larger"');
+    expect(html).toContain('aria-haspopup="dialog"');
+  });
+
+  it("does not offer it while a new cover is on its way, or for the designed cover", () => {
+    expect(canvas({ ...photo, making: true })).not.toContain("View the cover larger");
+    expect(canvas(expected)).not.toContain("View the cover larger");
+    expect(canvas(fallback)).not.toContain("View the cover larger");
   });
 });

@@ -15,6 +15,7 @@ import { Chat } from "./chat";
 import { ChatHeader } from "./chat-header";
 import {
   collectDrafts,
+  coversLeft,
   currentCover,
   currentMeditationId,
   describeChatError,
@@ -96,6 +97,7 @@ export function Studio({
 
   // The heading: the saved title, or what the route will save once this
   // session's first turn lands (setDetails' title, else the first request).
+  const left = useMemo(() => coversLeft(messages), [messages]);
   const headerTitle =
     details?.title ??
     title ??
@@ -147,6 +149,14 @@ export function Studio({
   }, [openSheet]);
 
   const closeSheet = useCallback(() => openSheet(false), [openSheet]);
+
+  // A request to fill the composer; `n` makes the same text twice a new
+  // request. The sheet closes so the composer is in view on a phone.
+  const [compose, setCompose] = useState<{ text: string; n: number } | null>(null);
+  const composeMessage = useCallback((text: string) => {
+    setCompose((c) => ({ text, n: (c?.n ?? 0) + 1 }));
+    setSheetOpen(false);
+  }, []);
   const { handleProps: sheetHandleProps } = useSheetDrag(closeSheet);
 
   const showPill = !!draft && draft.toolCallId !== seenDraft && !sheetOpen;
@@ -167,6 +177,9 @@ export function Studio({
     chatId,
     meditationId,
     cover,
+    details,
+    coversLeft: left,
+    composeMessage,
     openCanvas,
     addToolOutput,
     status,
@@ -209,6 +222,7 @@ export function Studio({
               </div>
             </div>
           }
+          compose={compose}
           onSend={(text) => void sendMessage({ text })}
           onRetry={() => void regenerate()}
           onStop={() => void stop()}
