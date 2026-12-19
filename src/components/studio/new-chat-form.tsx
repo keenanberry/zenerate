@@ -29,15 +29,20 @@ export function NewChatForm() {
   const typed = useTypedPlaceholder(
     PLACEHOLDER_EXAMPLES,
     STILL_PLACEHOLDER,
-    text === "" && !dictation.listening,
+    text === "" && dictation.state === "idle",
   );
-  const placeholder = dictation.listening ? "Listening…" : typed;
+  const placeholder =
+    dictation.state === "recording"
+      ? "Listening…"
+      : dictation.state === "transcribing"
+        ? "Writing down what you said…"
+        : typed;
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
     const request = text.trim();
     if (!request || pending) return;
-    dictation.stop();
+    dictation.cancel();
     setError(null);
     startTransition(async () => {
       try {
@@ -63,11 +68,7 @@ export function NewChatForm() {
         <Textarea
           id="studio-request"
           value={text}
-          onChange={(e) => {
-            // Typing takes the field back from the microphone.
-            dictation.stop();
-            setText(e.target.value);
-          }}
+          onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           maxLength={MAX_MESSAGE_CHARS}
           autoFocus
@@ -80,7 +81,7 @@ export function NewChatForm() {
         />
         {dictation.supported && (
           <DictationButton
-            listening={dictation.listening}
+            state={dictation.state}
             onToggle={dictation.toggle}
             disabled={pending}
             className="absolute right-14 bottom-3"
@@ -97,7 +98,11 @@ export function NewChatForm() {
         </Button>
       </div>
       <p aria-live="polite" className="sr-only">
-        {dictation.listening ? "Listening. Speak your request." : ""}
+        {dictation.state === "recording"
+          ? "Recording. Speak your request, then press stop."
+          : dictation.state === "transcribing"
+            ? "Writing down what you said."
+            : ""}
       </p>
       {(error ?? dictation.error) && (
         <p role="alert" className="text-sm text-destructive">

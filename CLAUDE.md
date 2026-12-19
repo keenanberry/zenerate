@@ -46,6 +46,7 @@ Seeded test users: `alice@example.com` / `bob@example.com` — password `passwor
 | `src/app/(app)/` | In-app routes. `discover`, `meditation/[id]` are public; `(authed)/` holds library (and its places: favorites, bookmarks, meditations, collections), create, collections/[id], account |
 | `src/app/(auth)/` | Login + auth callbacks |
 | `src/app/api/chat/` | Studio chat agent — persisted chat, tools, daily message ceiling |
+| `src/app/api/transcribe/` | Studio voice input — a recorded clip to text through the Gateway (`src/lib/speech/`), daily caps |
 | `src/app/api/audio/generate/` | Audio pipeline trigger — validates, kicks off workflow |
 | `src/proxy.ts` | Supabase session refresh (Next loads it only from the root or `src/`) |
 | `src/lib/audio/` | Audio pipeline — `workflow.ts`, `generate-audio.ts`, `storage.ts` |

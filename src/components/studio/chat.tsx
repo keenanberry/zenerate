@@ -375,7 +375,7 @@ export function Chat({
     e?.preventDefault();
     const text = input.trim();
     if (!text || live) return;
-    dictation.stop();
+    dictation.cancel();
     onSend(text);
     setInput("");
     scrollToEnd();
@@ -462,18 +462,16 @@ export function Chat({
             id="studio-message"
             ref={inputRef}
             value={input}
-            onChange={(e) => {
-              // Typing takes the field back from the microphone.
-              dictation.stop();
-              setInput(e.target.value);
-            }}
+            onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
             maxLength={MAX_MESSAGE_CHARS}
             rows={1}
             placeholder={
-              dictation.listening
+              dictation.state === "recording"
                 ? "Listening…"
-                : messages.length
+                : dictation.state === "transcribing"
+                  ? "Writing down what you said…"
+                  : messages.length
                   ? "Ask for a change"
                   : "Describe the meditation you want"
             }
@@ -484,7 +482,7 @@ export function Chat({
           />
           {dictation.supported && (
             <DictationButton
-              listening={dictation.listening}
+              state={dictation.state}
               onToggle={dictation.toggle}
               className="absolute right-11 bottom-2 size-8"
             />
@@ -513,7 +511,11 @@ export function Chat({
           )}
         </form>
         <p aria-live="polite" className="sr-only">
-          {dictation.listening ? "Listening. Speak your message." : ""}
+          {dictation.state === "recording"
+            ? "Recording. Speak your message, then press stop."
+            : dictation.state === "transcribing"
+              ? "Writing down what you said."
+              : ""}
         </p>
         {dictation.error && (
           <p role="alert" className="pt-2 text-sm text-destructive">

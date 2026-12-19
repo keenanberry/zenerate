@@ -4,7 +4,7 @@ Everything left before signups open that only the operator can do: a phone, a da
 account, or a judgment call. Agents keep this file current. When you finish an item, tick it
 and add the date, or tell an agent and it will. Each item names the task file with the detail.
 
-Last updated: 2026-12-05. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
+Last updated: 2026-12-18. Sections are in the order to do them. Live sandbox snapshot: `snap_sXOy59qkIhIo95G7Y9N33oAaAPMY` (2026-11-16, task 60: peaks, 128 kbps), the only one; the two before it were deleted once it had rendered in production.
 
 ## Before signups open
 
@@ -591,6 +591,14 @@ which is checked again; if it comes back, delete the account (`/terms`, "Be dece
       match (public, 1048576 bytes, `image/webp` and `image/jpeg`); that no policies remain
       after the moderation PR is a dashboard look (Storage → Policies), and does not block
       signups.
+
+- [ ] Voice input (ZEN-45, PR #209; its migration deploys with it). On the phone in Safari
+      and on a laptop in Chrome (Firefox too, if it is to hand): open Create, press the
+      microphone, allow access, say a request, press stop. After a second or two the words
+      appear in the field after anything typed, and nothing sends until you press send. Then
+      Vercel → AI Gateway → Logs shows the `openai/gpt-4o-mini-transcribe` request. The
+      daily caps default to 60 a user and 3000 in all (`PER_USER_DAILY_TRANSCRIPTIONS`,
+      `MAX_GLOBAL_DAILY_TRANSCRIPTIONS`); nothing needs setting in Vercel.
 
 ## 6. Backups
 

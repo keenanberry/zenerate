@@ -1,36 +1,22 @@
 /**
- * The decisions behind talking a request into the studio's field, kept pure
- * so they can be tested without a browser. `useDictation` only feeds them.
+ * The decisions behind talking a request into the studio's field (ZEN-45),
+ * kept pure so they can be tested without a browser. `useDictation` only
+ * feeds them.
  *
- * Speech goes through the browser's own recognizer (the Web Speech API), so
- * nothing new runs on our side. Chrome, Edge and Safari (desktop and iOS)
- * have it; Firefox does not, and there the microphone button is not shown.
+ * The browser records a clip (MediaRecorder) and /api/transcribe turns it
+ * into text through Vercel's AI Gateway, so it works the same in every
+ * browser that can record, Firefox included.
  */
 
-/** One recognition result as the Web Speech API lists it: its best guess first. */
-export interface SpokenResult {
-  readonly isFinal: boolean;
-  readonly length: number;
-  readonly [index: number]: { readonly transcript: string };
-}
-
 /**
- * Everything heard so far in one listening session, final and interim. A
- * continuous session lists every result from its start, so the whole list
- * is the transcript; the interim tail is replaced as recognition settles.
+ * The longest clip the recorder keeps, in seconds. A meditation request is a
+ * sentence or two; the recorder stops itself here and sends what it has.
  */
-export function transcriptOf(results: ArrayLike<SpokenResult>): string {
-  let text = "";
-  for (let i = 0; i < results.length; i++) {
-    const best = results[i]?.[0]?.transcript ?? "";
-    text += best;
-  }
-  return text.replace(/\s+/g, " ").trim();
-}
+export const MAX_RECORDING_SECONDS = 120;
 
 /**
- * The field's text while dictating: what was there when listening started,
- * then what has been said, joined by one space and cut to the field's limit.
+ * The field's text once the clip is transcribed: what was in it, then what
+ * was said, joined by one space and cut to the field's limit.
  */
 export function joinDictation(base: string, spoken: string, maxChars: number): string {
   const said = spoken.trim();
@@ -40,35 +26,56 @@ export function joinDictation(base: string, spoken: string, maxChars: number): s
   return (base + gap + said).slice(0, maxChars);
 }
 
-/** Recognition error codes, as SpeechRecognitionErrorEvent.error names them. */
-export type DictationErrorCode =
-  | "aborted"
-  | "audio-capture"
-  | "bad-grammar"
-  | "language-not-supported"
-  | "network"
-  | "no-speech"
+/** Why voice input stopped without adding text. */
+export type DictationProblem =
   | "not-allowed"
-  | "service-not-allowed"
-  | (string & {});
+  | "no-microphone"
+  | "nothing-heard"
+  | "limit"
+  | "too-long"
+  | "failed";
+
+/** What to tell the person about a problem. */
+export function dictationErrorMessage(problem: DictationProblem): string {
+  switch (problem) {
+    case "not-allowed":
+      return "Microphone access is off for this site. Allow it in your browser's settings, or type instead.";
+    case "no-microphone":
+      return "No microphone was found. Check that one is connected, or type instead.";
+    case "nothing-heard":
+      return "I didn't catch anything. Try again a little closer to the microphone, or type instead.";
+    case "limit":
+      return "You've reached today's limit for voice input. You can still type.";
+    case "too-long":
+      return "That recording was too long. Try a shorter one, or type instead.";
+    case "failed":
+      return "Voice input didn't go through. Try again in a moment, or type instead.";
+  }
+}
+
+/** The problem a getUserMedia rejection means, by its DOMException name. */
+export function microphoneProblem(errorName: string | undefined): DictationProblem {
+  if (errorName === "NotAllowedError" || errorName === "SecurityError") return "not-allowed";
+  if (errorName === "NotFoundError" || errorName === "OverconstrainedError") return "no-microphone";
+  return "failed";
+}
+
+/** The problem an /api/transcribe response means, or null when it carries text. */
+export function responseProblem(status: number, code: unknown): DictationProblem | null {
+  if (status >= 200 && status < 300) return null;
+  if (status === 429 && code === "daily_transcription_limit") return "limit";
+  if (status === 413) return "too-long";
+  return "failed";
+}
 
 /**
- * What to tell the person when recognition stops on an error, or null when
- * the stop needs no word: they stopped it, or simply said nothing.
+ * The recording type to ask MediaRecorder for, from the first one the
+ * browser supports, or "" to take its default. Opus is small and the
+ * Gateway's models read it; Safari records AAC in MP4.
  */
-export function dictationErrorMessage(code: DictationErrorCode): string | null {
-  switch (code) {
-    case "aborted":
-    case "no-speech":
-      return null;
-    case "not-allowed":
-    case "service-not-allowed":
-      return "Microphone access is off for this site. Allow it in your browser's settings, or type instead.";
-    case "audio-capture":
-      return "No microphone was found. Check that one is connected, or type instead.";
-    case "network":
-      return "Voice input needs a connection. Try again in a moment, or type instead.";
-    default:
-      return "Voice input stopped. Try again, or type instead.";
+export function recordingType(isSupported: (type: string) => boolean): string {
+  for (const type of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]) {
+    if (isSupported(type)) return type;
   }
+  return "";
 }

@@ -1,23 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dictationErrorMessage, joinDictation, transcriptOf, type SpokenResult } from "./dictation";
-
-function result(transcript: string, isFinal = true): SpokenResult {
-  return { isFinal, length: 1, 0: { transcript } };
-}
-
-describe("transcriptOf", () => {
-  it("joins every result's best guess, final and interim", () => {
-    expect(transcriptOf([result("a calm"), result(" body scan", false)])).toBe("a calm body scan");
-  });
-
-  it("collapses the recognizer's spacing", () => {
-    expect(transcriptOf([result(" ten minutes "), result("  before bed")])).toBe("ten minutes before bed");
-  });
-
-  it("is empty when nothing was heard", () => {
-    expect(transcriptOf([])).toBe("");
-  });
-});
+import {
+  dictationErrorMessage,
+  joinDictation,
+  microphoneProblem,
+  recordingType,
+  responseProblem,
+} from "./dictation";
 
 describe("joinDictation", () => {
   it("is just the speech when the field was empty", () => {
@@ -26,11 +14,11 @@ describe("joinDictation", () => {
   });
 
   it("adds the speech after typed text with one space", () => {
-    expect(joinDictation("Sleep story.", "with rain", 100)).toBe("Sleep story. with rain");
-    expect(joinDictation("Sleep story. ", "with rain", 100)).toBe("Sleep story. with rain");
+    expect(joinDictation("Sleep story.", "With rain.", 100)).toBe("Sleep story. With rain.");
+    expect(joinDictation("Sleep story. ", " With rain.", 100)).toBe("Sleep story. With rain.");
   });
 
-  it("keeps the typed text as it was while nothing is said", () => {
+  it("keeps the typed text as it was when nothing was said", () => {
     expect(joinDictation("Sleep story", "", 100)).toBe("Sleep story");
   });
 
@@ -40,18 +28,52 @@ describe("joinDictation", () => {
   });
 });
 
+describe("microphoneProblem", () => {
+  it("tells a refusal from a missing microphone", () => {
+    expect(microphoneProblem("NotAllowedError")).toBe("not-allowed");
+    expect(microphoneProblem("SecurityError")).toBe("not-allowed");
+    expect(microphoneProblem("NotFoundError")).toBe("no-microphone");
+    expect(microphoneProblem("AbortError")).toBe("failed");
+    expect(microphoneProblem(undefined)).toBe("failed");
+  });
+});
+
+describe("responseProblem", () => {
+  it("is null for a success", () => {
+    expect(responseProblem(200, undefined)).toBeNull();
+  });
+
+  it("reads the daily cap by its code, not the status alone", () => {
+    expect(responseProblem(429, "daily_transcription_limit")).toBe("limit");
+    expect(responseProblem(429, undefined)).toBe("failed");
+  });
+
+  it("names a recording that was too big", () => {
+    expect(responseProblem(413, undefined)).toBe("too-long");
+  });
+
+  it("treats anything else as a failure", () => {
+    expect(responseProblem(502, undefined)).toBe("failed");
+    expect(responseProblem(503, undefined)).toBe("failed");
+  });
+});
+
+describe("recordingType", () => {
+  it("prefers Opus in WebM, then Ogg, then MP4", () => {
+    expect(recordingType(() => true)).toBe("audio/webm;codecs=opus");
+    expect(recordingType((t) => t.startsWith("audio/ogg"))).toBe("audio/ogg;codecs=opus");
+    expect(recordingType((t) => t === "audio/mp4")).toBe("audio/mp4");
+  });
+
+  it("leaves the choice to the browser when none is supported", () => {
+    expect(recordingType(() => false)).toBe("");
+  });
+});
+
 describe("dictationErrorMessage", () => {
-  it("says nothing when the person stopped or stayed quiet", () => {
-    expect(dictationErrorMessage("aborted")).toBeNull();
-    expect(dictationErrorMessage("no-speech")).toBeNull();
-  });
-
-  it("explains a blocked microphone", () => {
-    expect(dictationErrorMessage("not-allowed")).toMatch(/Microphone access is off/);
-    expect(dictationErrorMessage("service-not-allowed")).toMatch(/Microphone access is off/);
-  });
-
-  it("has a fallback for anything else", () => {
-    expect(dictationErrorMessage("something-new")).toMatch(/Voice input stopped/);
+  it("has a sentence for every problem", () => {
+    for (const p of ["not-allowed", "no-microphone", "nothing-heard", "limit", "too-long", "failed"] as const) {
+      expect(dictationErrorMessage(p)).toMatch(/\.$/);
+    }
   });
 });
