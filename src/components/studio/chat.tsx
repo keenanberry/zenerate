@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowUp,
@@ -341,6 +341,8 @@ interface ChatProps {
   header?: ReactNode;
   /** Sits above the composer on a phone: the "Script updated" pill. */
   pill?: ReactNode;
+  /** Text the studio asks the composer to hold (the cover dialog's "Try a different cover"). */
+  compose?: { text: string; n: number } | null;
   onSend: (text: string) => void;
   onRetry: () => void;
   onStop: () => void;
@@ -356,6 +358,7 @@ export function Chat({
   unanswered,
   header,
   pill,
+  compose,
   onSend,
   onRetry,
   onStop,
@@ -370,6 +373,25 @@ export function Chat({
   const { renderStatus } = useStudio();
   const byId = new Map(drafts.map((d) => [d.toolCallId, d]));
   const details = latestDetails(messages);
+
+  // Fill the composer when asked, with the cursor after the text, ready to
+  // finish in the person's own words. The dialog that asks does so once it
+  // has closed, and keeps its focus from going back to the cover.
+  const [composed, setComposed] = useState(0);
+  if (compose && compose.n !== composed) {
+    setComposed(compose.n);
+    setInput(compose.text);
+  }
+  useEffect(() => {
+    if (!compose) return;
+    const timer = setTimeout(() => {
+      const field = inputRef.current;
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(compose.text.length, compose.text.length);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [compose]);
 
   function submit(e?: FormEvent) {
     e?.preventDefault();

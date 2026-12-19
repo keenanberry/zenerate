@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StudioUIMessage } from "@/lib/chat/tools";
 import {
   collectDrafts,
+  coversLeft,
   currentCover,
   currentMeditationId,
   audioStartedReplies,
@@ -554,5 +555,32 @@ describe("currentCover", () => {
     const history = [request("a sleep meditation"), assistant([wrote])];
     const messages = [...history, request("start again"), { ...assistant([{ ...wrote, toolCallId: "w2" }]), id: "a2" }];
     expect(currentCover(messages, history, null, null, true).status).toBe("expected");
+  });
+});
+
+describe("coversLeft", () => {
+  const subject = { subject: "A still lake at dawn.", style: "photograph" as const };
+  const made = (id: string, remaining: number): StudioUIMessage["parts"][number] => ({
+    type: "tool-makeCover",
+    toolCallId: id,
+    state: "output-available",
+    input: subject,
+    output: { coverUrl: `https://x/${id}.webp`, remaining },
+  });
+  const failed: StudioUIMessage["parts"][number] = {
+    type: "tool-makeCover",
+    toolCallId: "c9",
+    state: "output-error",
+    input: subject,
+    errorText: "The cover could not be made this time.",
+  };
+
+  it("is unknown when no cover was made in the chat", () => {
+    expect(coversLeft([])).toBeNull();
+    expect(coversLeft([assistant([failed])])).toBeNull();
+  });
+
+  it("is the count the newest cover left, past a later failure", () => {
+    expect(coversLeft([assistant([made("c1", 2)]), assistant([made("c2", 1), failed])])).toBe(1);
   });
 });

@@ -345,3 +345,21 @@ export function audioStartedReplies(message: StudioUIMessage): Set<number> {
   });
   return indexes;
 }
+
+/**
+ * How many more covers the meditation may have, from the newest makeCover
+ * result in the chat (each result carries the count left after it), or
+ * null when no cover was made here, so nothing is claimed about the count.
+ */
+export function coversLeft(messages: StudioUIMessage[]): number | null {
+  for (let m = messages.length - 1; m >= 0; m--) {
+    const parts = messages[m].parts;
+    for (let p = parts.length - 1; p >= 0; p--) {
+      const part = parts[p];
+      if (part.type === "tool-makeCover" && part.state === "output-available") {
+        return part.output.remaining;
+      }
+    }
+  }
+  return null;
+}
