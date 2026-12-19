@@ -36,9 +36,11 @@ import {
 } from "./drafts";
 import { AudioCard } from "./audio-card";
 import { renderStudioPart } from "./parts";
+import { DictationButton } from "./dictation-button";
 import { CoverPlaceholder } from "./script-canvas";
 import { QuickReplies } from "./quick-replies";
 import { useStudio } from "./studio-context";
+import { useDictation } from "./use-dictation";
 import { useFollowScroll } from "./use-follow-scroll";
 
 /**
@@ -360,6 +362,7 @@ export function Chat({
   className,
 }: ChatProps) {
   const [input, setInput] = useState("");
+  const dictation = useDictation({ text: input, setText: setInput, maxChars: MAX_MESSAGE_CHARS });
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -372,6 +375,7 @@ export function Chat({
     e?.preventDefault();
     const text = input.trim();
     if (!text || live) return;
+    dictation.cancel();
     onSend(text);
     setInput("");
     scrollToEnd();
@@ -462,9 +466,27 @@ export function Chat({
             onKeyDown={onKeyDown}
             maxLength={MAX_MESSAGE_CHARS}
             rows={1}
-            placeholder={messages.length ? "Ask for a change" : "Describe the meditation you want"}
-            className="max-h-40 min-h-12 resize-none py-3 pr-14 text-base"
+            placeholder={
+              dictation.state === "recording"
+                ? "Listening…"
+                : dictation.state === "transcribing"
+                  ? "Writing down what you said…"
+                  : messages.length
+                  ? "Ask for a change"
+                  : "Describe the meditation you want"
+            }
+            className={cn(
+              "max-h-40 min-h-12 resize-none py-3 text-base",
+              dictation.supported ? "pr-24" : "pr-14",
+            )}
           />
+          {dictation.supported && (
+            <DictationButton
+              state={dictation.state}
+              onToggle={dictation.toggle}
+              className="absolute right-11 bottom-2 size-8"
+            />
+          )}
           {live ? (
             <Button
               type="button"
@@ -488,6 +510,18 @@ export function Chat({
             </Button>
           )}
         </form>
+        <p aria-live="polite" className="sr-only">
+          {dictation.state === "recording"
+            ? "Recording. Speak your message, then press stop."
+            : dictation.state === "transcribing"
+              ? "Writing down what you said."
+              : ""}
+        </p>
+        {dictation.error && (
+          <p role="alert" className="pt-2 text-sm text-destructive">
+            {dictation.error}
+          </p>
+        )}
       </div>
     </div>
   );

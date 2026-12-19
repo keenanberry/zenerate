@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_MESSAGE_CHARS } from "@/lib/ai/quota";
 import { createChat } from "@/lib/chat/actions";
+import { DictationButton } from "./dictation-button";
 import { firstMessageKey } from "./studio-context";
+import { useDictation } from "./use-dictation";
 import { PLACEHOLDER_EXAMPLES, useTypedPlaceholder } from "./use-typed-placeholder";
 
 /** What the field says when the examples are not typing: the label, as the chat's composer says it. */
@@ -23,12 +25,24 @@ export function NewChatForm() {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const placeholder = useTypedPlaceholder(PLACEHOLDER_EXAMPLES, STILL_PLACEHOLDER, text === "");
+  const dictation = useDictation({ text, setText, maxChars: MAX_MESSAGE_CHARS });
+  const typed = useTypedPlaceholder(
+    PLACEHOLDER_EXAMPLES,
+    STILL_PLACEHOLDER,
+    text === "" && dictation.state === "idle",
+  );
+  const placeholder =
+    dictation.state === "recording"
+      ? "Listening…"
+      : dictation.state === "transcribing"
+        ? "Writing down what you said…"
+        : typed;
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
     const request = text.trim();
     if (!request || pending) return;
+    dictation.cancel();
     setError(null);
     startTransition(async () => {
       try {
@@ -59,8 +73,20 @@ export function NewChatForm() {
           maxLength={MAX_MESSAGE_CHARS}
           autoFocus
           placeholder={placeholder}
-          className="min-h-32 resize-none px-4 py-3.5 pr-16 text-base md:text-base"
+          className={
+            dictation.supported
+              ? "min-h-32 resize-none px-4 py-3.5 pr-28 text-base md:text-base"
+              : "min-h-32 resize-none px-4 py-3.5 pr-16 text-base md:text-base"
+          }
         />
+        {dictation.supported && (
+          <DictationButton
+            state={dictation.state}
+            onToggle={dictation.toggle}
+            disabled={pending}
+            className="absolute right-14 bottom-3"
+          />
+        )}
         <Button
           type="submit"
           size="icon"
@@ -71,9 +97,16 @@ export function NewChatForm() {
           {pending ? <Loader2 className="motion-safe:animate-spin" aria-hidden /> : <ArrowUp aria-hidden />}
         </Button>
       </div>
-      {error && (
+      <p aria-live="polite" className="sr-only">
+        {dictation.state === "recording"
+          ? "Recording. Speak your request, then press stop."
+          : dictation.state === "transcribing"
+            ? "Writing down what you said."
+            : ""}
+      </p>
+      {(error ?? dictation.error) && (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          {error ?? dictation.error}
         </p>
       )}
     </form>

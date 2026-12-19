@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy Policy</h1>
-      <p className="text-muted-foreground">Last updated: December 5, 2026</p>
+      <p className="text-muted-foreground">Last updated: December 18, 2026</p>
 
       <p>
         Zenerate is operated by Keenan Berry, an individual based in Missouri,
@@ -83,6 +83,15 @@ export default function PrivacyPage() {
           meditation agent, the chat where you make and revise meditations.
           The messages you send and the agent&rsquo;s replies are stored so
           you can pick a conversation up again.
+        </li>
+        <li>
+          <strong>Voice input:</strong> if you press the microphone in the
+          studio and speak, the recording is sent to OpenAI&rsquo;s
+          transcription model, through Vercel&rsquo;s AI Gateway, and the text
+          comes back into the field for you to read and edit. The recording
+          is not stored; only the text you then send is kept, as part of your
+          conversation. Each use is counted against a daily limit, with no
+          record of what was said.
         </li>
         <li>
           <strong>Plays:</strong> when you are signed in and listen to a
@@ -164,11 +173,12 @@ export default function PrivacyPage() {
           <strong>Vercel</strong>: hosts the website and runs the audio
           processing, and its AI Gateway carries your conversation with the
           agent to Anthropic, cover descriptions to the image model and
-          profile photos to OpenAI&rsquo;s moderation check. Receives
+          profile photos to OpenAI&rsquo;s moderation check and voice
+          recordings to OpenAI&rsquo;s transcription model. Receives
           technical data with every request, your conversation with the agent
           each time it replies, your script while audio is being produced,
-          the agent&rsquo;s description of each cover picture, and each
-          profile photo you upload. (
+          the agent&rsquo;s description of each cover picture, each
+          profile photo you upload, and each voice recording. (
           <a href="https://vercel.com/legal/privacy-policy">
             Vercel privacy policy
           </a>
@@ -196,10 +206,11 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>OpenAI</strong>: the moderation model that checks each
-          profile photo before it is stored, reached through Vercel&rsquo;s AI
-          Gateway. Receives only the photo. OpenAI states that it does not
-          use data sent to its API to train its models, and that it keeps no
-          logs of moderation requests. (
+          profile photo before it is stored, and the transcription model that
+          turns voice input into text, both reached through Vercel&rsquo;s AI
+          Gateway. Receives only the photo, or only the recording. OpenAI
+          states that it does not use data sent to its API to train its
+          models, and that it keeps no logs of moderation requests. (
           <a href="https://openai.com/policies/privacy-policy">
             OpenAI privacy policy
           </a>
