@@ -20,14 +20,15 @@ const supabaseIsLocal =
 // for current browsers, X-Frame-Options for old ones. nosniff stops a browser
 // guessing a script out of an uploaded file. Referrer-Policy keeps the path
 // and query out of requests to other sites. Permissions-Policy turns off
-// device APIs nothing here uses. A full content security policy is later
+// device APIs nothing here uses, and allows the microphone to this origin
+// only, for speaking a request into the studio (ZEN-45). A full content security policy is later
 // work: the inline install script, Sentry and Supabase all need allowing.
 const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
 ];
 
 const nextConfig: NextConfig = {
