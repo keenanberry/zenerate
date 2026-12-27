@@ -62,9 +62,9 @@ describe("InstallCardView", () => {
   it("offers Chrome's own Install on Android once it is ready, in the same slot", () => {
     const install = render({ platform: "android", canPrompt: true });
     const steps = render({ platform: "android", canPrompt: false });
-    expect(install).toContain(">Install</button>");
+    expect(install).toContain(">Install</span></button>");
     expect(steps).toContain("Show me how");
-    expect(steps).not.toContain(">Install</button>");
+    expect(steps).not.toContain(">Install</span></button>");
     // Same buttons, same size: only the label and icon differ.
     const sizes = (html: string) => html.match(/data-size="[^"]+"/g);
     expect(sizes(install)).toEqual(sizes(steps));
@@ -79,7 +79,7 @@ describe("InstallCardView", () => {
 
   it("gives the action slot a minimum width, so Install does not rewrap the text", () => {
     expect(render({ platform: "android", canPrompt: true })).toMatch(/sm:min-w-32[^>]*>.*Install/);
-    expect(render({ platform: "android" })).toMatch(/sm:min-w-32[^>]*>Show me how/);
+    expect(render({ platform: "android" })).toMatch(/sm:min-w-32[^>]*><span>Show me how/);
   });
 
   it("shows in an in-app browser too, whose sheet sends people to a real browser", () => {

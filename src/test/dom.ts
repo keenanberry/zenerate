@@ -48,3 +48,15 @@ export function button(scope: ParentNode, name: string | RegExp): HTMLButtonElem
   if (!found) throw new Error(`no button ${name}`);
   return found;
 }
+
+/** What browser page translation does to the DOM: every text node goes into a <font>. */
+export function translate(root: Node) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  while (walker.nextNode()) texts.push(walker.currentNode as Text);
+  for (const text of texts) {
+    const font = document.createElement("font");
+    text.replaceWith(font);
+    font.append(document.createTextNode(`[${text.data}]`));
+  }
+}

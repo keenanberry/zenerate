@@ -38,11 +38,49 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * Puts each run of bare text in a button inside a <span>.
+ *
+ * Browser translation moves text nodes into elements of its own. React still
+ * holds the old node, so swapping an icon in front of bare text ("Play" to
+ * "Playing", a spinner before "Continue") throws "Failed to execute
+ * 'insertBefore' on 'Node'" and takes the page down to its error boundary. A
+ * <span> stays where React put it. Its key is the text, so a new label
+ * replaces the translated one instead of updating a node no longer shown.
+ */
+function wrapText(children: React.ReactNode): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  let text = ""
+  const flush = () => {
+    // Whitespace alone draws nothing in a flex row; a span would add a gap.
+    if (text.trim()) out.push(<span key={`text:${out.length}:${text}`}>{text}</span>)
+    text = ""
+  }
+  for (const child of React.Children.toArray(children)) {
+    // Neighbouring text is one flex item, so it stays one: no gap inside it.
+    if (typeof child === "string" || typeof child === "number") {
+      text += child
+      continue
+    }
+    flush()
+    out.push(
+      React.isValidElement<React.PropsWithChildren>(child) && child.type === React.Fragment ? (
+        <React.Fragment key={child.key}>{wrapText(child.props.children)}</React.Fragment>
+      ) : (
+        child
+      )
+    )
+  }
+  flush()
+  return out
+}
+
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
@@ -57,7 +95,9 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {asChild ? children : wrapText(children)}
+    </Comp>
   )
 }
 

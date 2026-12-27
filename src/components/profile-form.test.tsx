@@ -69,7 +69,7 @@ describe("ProfileForm", () => {
 
   it("the photo buttons are never `disabled`, so focus stays on them while a photo saves", () => {
     const html = render({ ...NEW_ACCOUNT, avatar_url: "https://example.com/a.png" });
-    const photoButtons = html.match(/<button[^>]*>(?:(?!<\/button>).)*(?:Change photo|Remove)<\/button>/g) ?? [];
+    const photoButtons = html.match(/<button[^>]*>(?:(?!<\/button>).)*(?:Change photo|Remove)<\/span><\/button>/g) ?? [];
     expect(photoButtons).toHaveLength(2);
     for (const button of photoButtons) expect(button).not.toMatch(/\sdisabled=""/);
   });
