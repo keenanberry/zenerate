@@ -93,11 +93,22 @@ describe("POST /api/transcribe", () => {
     expect(transcribe).not.toHaveBeenCalled();
   });
 
-  it("gives the slot back when the model fails", async () => {
+  it("keeps the slot used when the model fails, since it may have been paid for", async () => {
     transcribe.mockRejectedValue(new Error("gateway down"));
     const res = await POST(request(clip()));
     expect(res.status).toBe(502);
-    expect(rpc).toHaveBeenLastCalledWith("release_transcription", { p_id: "slot-1" });
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["reserve_transcription"]);
+  });
+
+  it("keeps the slot used when the visitor hangs up mid-call", async () => {
+    const hangUp = new AbortController();
+    transcribe.mockImplementation(async () => {
+      hangUp.abort();
+      throw new DOMException("aborted", "AbortError");
+    });
+    const res = await POST(new Request(request(clip()), { signal: hangUp.signal }));
+    expect(res.status).toBe(502);
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["reserve_transcription"]);
   });
 
   it("lets an exempt account past the caps", async () => {

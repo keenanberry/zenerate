@@ -80,6 +80,9 @@ vi.mock("@/lib/ai/quota", async (importOriginal) => {
 
 import { POST } from "./route";
 import { STUDIO_SYSTEM_PROMPT } from "@/lib/ai/prompts";
+const { captureMessage } = vi.hoisted(() => ({ captureMessage: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureMessage, captureException: vi.fn() }));
+
 import { CHAT_LENGTH_LIMIT_CODE, DAILY_CHAT_LIMIT_CODE, MAX_CHAT_CONTEXT_CHARS } from "@/lib/ai/quota";
 import { SUPERSEDED_SCRIPT } from "@/lib/chat/context";
 
@@ -211,6 +214,7 @@ describe("POST /api/chat", () => {
     expect(res.status).toBe(503);
     expect(spy).not.toHaveBeenCalled();
     expect(mockSaveMessages).not.toHaveBeenCalled();
+    expect(captureMessage).toHaveBeenCalledTimes(1);
   });
 
   it("still logs a real failure in the stream, and sends a calm line instead of its text", async () => {
