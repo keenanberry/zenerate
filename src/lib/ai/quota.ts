@@ -76,12 +76,20 @@ export function getDailyChatMessageLimit(): number {
 
 /**
  * Every account's turns together, per rolling 24 hours: the per-user ceiling
- * times the number of accounts is otherwise unbounded. At the worst case
- * above (~$0.48 a turn) the default is ~$960 a day; real turns cost a small
- * fraction of that. The Anthropic spend limit stays the hard backstop.
+ * times the number of accounts is otherwise unbounded.
+ *
+ * Sized against the $50 monthly Anthropic spend limit, now that anyone can
+ * sign up: at the worst case above (~$0.48 a turn) 100 turns is ~$48, so one
+ * day of abuse cannot take the studio down for the rest of the month. Real
+ * turns cost $0.02-0.04, so a full day is $2-4. It is about 25 meditations a
+ * day, against 25 renders a month (MAX_GLOBAL_AUDIO_GENERATIONS_PER_MONTH).
+ *
+ * The cost of a low cap is that four accounts at their own ceiling reach it
+ * and pause the studio for everyone until turns age out. /api/chat reports
+ * that to Sentry. Raise it together with the spend limit.
  */
 export function getGlobalDailyChatTurnLimit(): number {
-  return readPositiveInt("MAX_GLOBAL_DAILY_CHAT_TURNS", 2000);
+  return readPositiveInt("MAX_GLOBAL_DAILY_CHAT_TURNS", 100);
 }
 
 export type ChatTurnReservation =

@@ -218,6 +218,13 @@ export async function POST(req: Request) {
   if (!turn.ok) {
     // The per-user ceiling is an expected outcome, not an error: the studio
     // reads the code and shows when it resets, so it is not logged here.
+    // The shared one stops the studio for everyone, so the operator hears.
+    if (turn.reason === "global_cap_reached") {
+      Sentry.captureMessage("Studio paused: the global daily chat cap is reached", {
+        level: "warning",
+        tags: { area: "chat" },
+      });
+    }
     return turn.reason === "quota_exceeded"
       ? NextResponse.json(
           {

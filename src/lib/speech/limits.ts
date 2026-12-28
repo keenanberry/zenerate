@@ -36,30 +36,29 @@ export function getGlobalDailyTranscriptionLimit(): number {
 export const DAILY_TRANSCRIPTION_LIMIT_CODE = "daily_transcription_limit";
 
 export type TranscriptionReservation =
-  | { ok: true; id: string | null }
+  | { ok: true }
   | { ok: false; reason: "quota_exceeded" | "global_cap_reached" };
 
 /**
  * Reserve one transcription in the ledger, or say which cap refused it.
  * `supabase` must be the service-role client: only it may call the
- * functions, which lock so concurrent requests cannot all pass one count.
+ * function, which locks so concurrent requests cannot all pass one count.
+ *
+ * A slot is never given back. Once the clip is sent the model may have been
+ * paid for, whether the call failed or the visitor hung up, and a slot
+ * returned on a hang-up would let one account transcribe without end.
  */
 export async function reserveTranscription(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<TranscriptionReservation> {
-  const { data, error } = await supabase.rpc("reserve_transcription", {
+  const { error } = await supabase.rpc("reserve_transcription", {
     p_user_id: userId,
     p_per_user_cap: getDailyTranscriptionLimit(),
     p_global_cap: getGlobalDailyTranscriptionLimit(),
   });
-  if (!error) return { ok: true, id: typeof data === "string" ? data : null };
+  if (!error) return { ok: true };
   const reason = error.message?.trim();
   if (reason === "quota_exceeded" || reason === "global_cap_reached") return { ok: false, reason };
   throw new Error(`reserve_transcription failed: ${error.message}`);
-}
-
-/** Give a reserved slot back after the model failed. Best effort. */
-export async function releaseTranscription(supabase: SupabaseClient, id: string): Promise<void> {
-  await supabase.rpc("release_transcription", { p_id: id });
 }

@@ -352,6 +352,9 @@ After the bottom sheets merge (app shell PR 3, same plan):
       default of 2000 applies (all accounts' chat turns per 24 hours). At 30 turns per account
       a day it binds only past about 66 accounts at their cap. The operator has set a monthly
       spend limit in the Anthropic Console, which caps the bill directly.
+      **2026-12-27:** the code default is now 100, so a day of worst-case turns fits the $50
+      limit (ZEN-49). Sentry reports when it is reached; to allow more, set the variable in
+      Vercel and raise the spend limit with it.
 - [x] 2026-10-30, merged as 1fbba5b and checked signed out in production: `GET
       /meditations?select=user_id` (and `audio_path`, `audio_url`, `generation_meta`, `prompt`)
       returns 42501; `discover_meditations` returns the public columns only; `reserve_chat_turn`,

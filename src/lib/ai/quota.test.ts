@@ -43,8 +43,8 @@ describe("getGlobalDailyChatTurnLimit", () => {
     process.env = { ...original };
   });
 
-  it("defaults to 2000", () => {
-    expect(getGlobalDailyChatTurnLimit()).toBe(2000);
+  it("defaults to 100, within the monthly spend limit at the worst case", () => {
+    expect(getGlobalDailyChatTurnLimit()).toBe(100);
   });
 
   it("reads a positive integer env var", () => {

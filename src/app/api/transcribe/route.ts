@@ -6,7 +6,6 @@ import {
   DAILY_TRANSCRIPTION_LIMIT_CODE,
   MAX_AUDIO_BYTES,
   TRANSCRIPTION_MODEL,
-  releaseTranscription,
   reserveTranscription,
 } from "@/lib/speech/limits";
 import { createClient } from "@/lib/supabase/server";
@@ -44,10 +43,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "audio must be an audio file" }, { status: 415 });
   }
 
-  const service = createServiceClient();
-  let reservedId: string | null = null;
+  // Read before a slot is taken: from there on the slot stays used, since the
+  // model may have run (reserveTranscription).
+  const clip = new Uint8Array(await audio.arrayBuffer());
+
   if (!isQuotaExempt(user.id)) {
-    const reservation = await reserveTranscription(service, user.id);
+    const reservation = await reserveTranscription(createServiceClient(), user.id);
     if (!reservation.ok) {
       return reservation.reason === "quota_exceeded"
         ? NextResponse.json(
@@ -62,19 +63,17 @@ export async function POST(req: Request) {
             { status: 503 },
           );
     }
-    reservedId = reservation.id;
   }
 
   try {
     const { text } = await transcribe({
       model: gateway.transcriptionModel(TRANSCRIPTION_MODEL),
-      audio: new Uint8Array(await audio.arrayBuffer()),
+      audio: clip,
       abortSignal: req.signal,
       maxRetries: 1,
     });
     return NextResponse.json({ text: text.trim() });
   } catch (error) {
-    if (reservedId) await releaseTranscription(service, reservedId).catch(() => {});
     if (!req.signal.aborted) Sentry.captureException(error, { tags: { area: "transcribe" } });
     return NextResponse.json(
       { error: "That didn't go through. Try again in a moment." },
